@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arachne — Orchestrating Cascades for Efficient Text-to-Video Model Training</title>
+  <meta name="description" content="Arachne decomposes Text-to-Video model training into fine-grained cascades with coordinated spatio-temporal orchestration — up to 65% faster iteration time over Megatron-LM and 8.1% GPU idle ratio." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ============================== topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="Arachne home">
+        <svg class="mark" viewBox="0 0 64 48" aria-hidden="true">
+          <defs>
+            <linearGradient id="ag" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="#f0923f" />
+              <stop offset="1" stop-color="#c95b16" />
+            </linearGradient>
+          </defs>
+          <path d="M8 12 H56 M8 24 H56 M8 36 H56" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" />
+          <rect x="10" y="7" width="16" height="10" rx="5" fill="#1e3a5f" />
+          <rect x="30" y="7" width="24" height="10" rx="5" fill="url(#ag)" />
+          <rect x="18" y="19" width="28" height="10" rx="5" fill="url(#ag)" />
+          <rect x="8" y="31" width="22" height="10" rx="5" fill="url(#ag)" />
+          <rect x="34" y="31" width="20" height="10" rx="5" fill="#4774a6" />
+          <path d="M26 12 L30 19 M46 24 L38 31" stroke="#d97224" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2 2.5" />
+        </svg>
+        <span>ARACHNE</span>
+      </a>
+      <div class="topbar-meta mono">SC ’26 &middot; TeleAI &middot; Fudan University</div>
+      <nav class="nav">
+        <a class="nav-link" href="https://doi.ieeecomputersociety.org/10.1109/SC51908.2026.00050" target="_blank" rel="noopener">Paper ↗</a>
+        <a class="btn-outline" href="https://github.com/woshipapa/Arachne_artifact" target="_blank" rel="noopener">Code ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================== sticky right TOC -->
+  <aside class="toc" aria-label="On this page">
+    <p class="toc-label mono">On this page</p>
+    <ol>
+      <li><a href="#top" data-toc="top" class="active"><span>01</span>Demo</a></li>
+      <li><a href="#challenge" data-toc="challenge"><span>02</span>Challenge</a></li>
+      <li><a href="#orchestration" data-toc="orchestration"><span>03</span>Orchestration</a></li>
+      <li><a href="#mechanisms" data-toc="mechanisms"><span>04</span>Mechanisms</a></li>
+      <li><a href="#showcase" data-toc="showcase"><span>05</span>In motion</a></li>
+      <li><a href="#results" data-toc="results"><span>06</span>Evidence</a></li>
+      <li><a href="#research" data-toc="research"><span>07</span>Research</a></li>
+    </ol>
+  </aside>
+
+  <main id="top">
+    <!-- ============================== hero (Evolving Infra style) -->
+    <section class="hero wrap" data-section="top">
+      <div class="hero-head reveal">
+        <p class="mono-label accent">Accepted at SC ’26 · Dynamic Parallelism in Text-to-Video Training</p>
+        <h1 class="display"><em>Arachne</em>.</h1>
+        <p class="hero-sub">Breaking text-to-video training into <span class="hero-many">(many)</span> <mark class="cascade-hl">cascades</mark>.</p>
+      </div>
+
+      <div class="hero-grid reveal">
+        <div class="hero-media-col">
+          <div class="media-meta">
+            <span class="media-meta-title">HunyuanVideo-13B. <strong>Progressive T2V at scale.</strong></span>
+            <span class="media-meta-hw mono">16–64 H100 GPUs</span>
+          </div>
+          <figure class="media-card hero-media">
+            <div class="media-chrome top mono">
+              <span class="rec"><i class="rec-dot"></i>EXPERIMENT REPLAY</span>
+              <span>WEBVID · KOALA · LYNX</span>
+            </div>
+            <video id="heroVideo" src="media/arachne-comparison.mp4" poster="media/arachne-comparison-poster.jpg?v=setup2" controls playsinline preload="metadata"></video>
+            <figcaption class="media-chrome bot mono">
+              <span>Megatron-LM · DeepSpeed · FlexSP</span>
+              <span class="arrow">→</span>
+              <strong class="ours">Arachne</strong>
+            </figcaption>
+          </figure>
+        </div>
+
+        <aside class="kpi-stack" aria-label="Headline benchmark metrics">
+          <p class="mono-label accent kpi-eyebrow">Efficiency, unlocked.</p>
+          <div class="kpi">
+            <div class="kpi-num">1.65<span>×</span></div>
+            <p class="kpi-label">Lower average<br />iteration time</p>
+            <p class="kpi-delta mono">44.3 s → 26.8 s</p>
+          </div>
+          <div class="kpi">
+            <div class="kpi-num">8.1<span>%</span></div>
+            <p class="kpi-label">Average GPU<br />idle ratio</p>
+            <p class="kpi-delta mono">47.0% → 8.1% (Stage 3)</p>
+          </div>
+          <div class="kpi">
+            <div class="kpi-num">1.43<span>×</span></div>
+            <p class="kpi-label">Throughput at<br />13B model scale</p>
+            <p class="kpi-delta mono">1.37×–1.40× to 64 GPUs</p>
+          </div>
+        </aside>
+      </div>
+
+      <p class="footnote reveal">Evaluated on a 64-GPU NVIDIA H100-80GB cluster (8 GPUs/node via NVLink, 8×400 Gbps InfiniBand NICs/node) with PyTorch 2.7.1 and CUDA 12.6. End-to-end iteration results (Figs. 6–7) run on 16 GPUs across three progressive curriculum stages: WebVid (360p), Koala-36M (720p), and <span class="term" tabindex="0" role="button" data-term="lynx">Lynx</span> (internal, 1080p). Also outperforms DeepSpeed by 1.59× and FlexSP by 1.35× in Stage 3.</p>
+
+      <div class="hero-cta reveal">
+        <div>
+          <p class="mono-label accent">Build for what comes next</p>
+          <p class="cta-line">Your video workloads are growing. <strong>Your scheduler can, too.</strong></p>
+        </div>
+        <div class="btn-row">
+          <a class="btn-solid lg" href="https://github.com/woshipapa/Arachne_artifact" target="_blank" rel="noopener">Artifact &amp; code ↗</a>
+          <a class="btn-outline lg" href="https://doi.ieeecomputersociety.org/10.1109/SC51908.2026.00050" target="_blank" rel="noopener">Read paper ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== challenge -->
+    <section id="challenge" class="section wrap" data-section="challenge">
+      <div class="eyebrow reveal"><span>02 / The challenge</span><span>Compute-bound. Discrete. Rigid.</span></div>
+      <h2 class="h2 reveal">Why Text-to-Video training <em>stalls</em> under LLM schedulers.</h2>
+      <div class="two-col reveal">
+        <p class="lead">Video diffusion models (Wan2.1, CogVideoX, HunyuanVideo) train on clips spanning wildly different resolutions and durations. After <span class="term" tabindex="0" role="button" data-term="vae">3D VAE</span> encoding, even short clips generate far longer token sequences than typical LLM corpora — averaging <strong>104,355 tokens</strong> vs 1,391 in text datasets.</p>
+        <p class="muted">Because <span class="term" tabindex="0" role="button" data-term="dit">DiT</span> self-attention scales quadratically (O(L²)), video training is sharply compute-bound rather than communication-bound. <span class="term" tabindex="0" role="button" data-term="bucketing">Bucketing</span> keeps each local batch uniform, yet the twin rigidities of <em>static spatial assignment</em> and <em>strict temporal synchronization</em> leave huge GPU idle gaps across ranks.</p>
+      </div>
+
+      <div class="cards3">
+        <article class="card reveal">
+          <div class="card-art">
+            <svg viewBox="0 0 240 136" aria-label="Right-shifted and discrete sequence length distribution">
+              <g class="ill">
+                <line x1="20" y1="110" x2="220" y2="110" class="axis" />
+                <path d="M24 110 C 34 46, 46 36, 62 82 C 72 104, 92 109, 120 110 Z" class="dist-llm" />
+                <path d="M124 110 C 142 102, 152 54, 170 36 C 184 22, 198 42, 214 110 Z" class="dist-t2v" />
+                <line x1="50" y1="28" x2="50" y2="110" class="dash-slate" />
+                <line x1="176" y1="26" x2="176" y2="110" class="dash-amber" />
+                <text x="54" y="40" class="t slate">LLM · 1.4K</text>
+                <text x="172" y="20" class="t amber end">T2V · 104K</text>
+                <text x="120" y="128" class="t">sequence length (log scale)</text>
+              </g>
+            </svg>
+          </div>
+          <h3>Right-shifted &amp; discrete buckets</h3>
+          <p>Video sequences cluster in a high-cost region (~33K–262K tokens, ~8× span) with discrete frame-count jumps. Small duration shifts yield large compute disparities across buckets.</p>
+        </article>
+        <article class="card reveal">
+          <div class="card-art">
+            <svg viewBox="0 0 240 128" aria-label="Static spatial assignment locking samples to fixed GPU groups">
+              <g class="ill">
+                <rect x="20" y="18" width="90" height="40" rx="7" class="grp" />
+                <rect x="130" y="18" width="90" height="40" rx="7" class="grp" />
+                <rect x="20" y="70" width="90" height="40" rx="7" class="grp" />
+                <rect x="130" y="70" width="90" height="40" rx="7" class="grp hot" />
+                <rect x="30" y="30" width="24" height="16" rx="4" class="b-slate" />
+                <rect x="140" y="30" width="46" height="16" rx="4" class="b-blue" />
+                <rect x="30" y="82" width="66" height="16" rx="4" class="b-green" />
+                <rect x="140" y="82" width="72" height="16" rx="4" class="b-amber" />
+                <text x="175" y="119" class="t amber">fixed SP=4 group</text>
+              </g>
+            </svg>
+          </div>
+          <h3>Static spatial assignment</h3>
+          <p>Each sample stays bound to a fixed GPU set for its entire lifecycle — Text Encoder, VAE, and DiT — preventing idle GPUs from absorbing work from congested buckets.</p>
+        </article>
+        <article class="card reveal">
+          <div class="card-art">
+            <svg viewBox="0 0 240 128" aria-label="Strict temporal synchronization barrier leaving idle hatched time">
+              <g class="ill">
+                <rect x="22" y="20" width="38" height="16" rx="3" class="b-green" />
+                <rect x="64" y="20" width="136" height="16" rx="3" class="idle-bar" />
+                <rect x="22" y="42" width="74" height="16" rx="3" class="b-blue" />
+                <rect x="100" y="42" width="100" height="16" rx="3" class="idle-bar" />
+                <rect x="22" y="64" width="142" height="16" rx="3" class="b-slate" />
+                <rect x="168" y="64" width="32" height="16" rx="3" class="idle-bar" />
+                <rect x="22" y="86" width="178" height="16" rx="3" class="b-amber" />
+                <line x1="204" y1="14" x2="204" y2="108" class="barrier" />
+                <text x="204" y="121" class="t amber">sync barrier</text>
+              </g>
+            </svg>
+          </div>
+          <h3>Strict temporal synchronization</h3>
+          <p>All samples in an iteration launch together and wait at the gradient barrier behind the longest clip. Faster ranks sit idle for tens of seconds per step.</p>
+        </article>
+      </div>
+
+      <div class="callout reveal">
+        <div>
+          <p class="mono-label accent">Motivating trace · HunyuanVideo-13B · 16 GPUs</p>
+          <p class="callout-text">Static <span class="term" tabindex="0" role="button" data-term="dpsp">DP=4/SP=4</span> takes <strong>58.6 s</strong> with up to <strong>52.6 s</strong> idle on the 13-frame bucket. Reconfiguring SP per bucket (FlexSP) only cuts it to <strong>45.2 s</strong>.</p>
+        </div>
+        <p class="muted small">When SP rises to 8 for the 113-frame clip and drops to 2 for shorter clips, the bottleneck simply shifts to the 105-frame bucket — leaving up to 30.1 s idle (Fig. 1b &amp; Fig. 3).</p>
+      </div>
+    </section>
+
+    <!-- ============================== interactive cascade timeline -->
+    <section id="orchestration" class="section wrap" data-section="orchestration">
+      <div class="eyebrow reveal"><span>03 / Cascade orchestration</span><span>Decompose first. Then schedule.</span></div>
+      <h2 class="h2 reveal">Fine-grained <em>spatio-temporal</em> orchestration.</h2>
+      <div class="two-col reveal">
+        <p class="lead">Arachne introduces <strong>cascade-level <span class="term" tabindex="0" role="button" data-term="dp">dynamic parallelism</span></strong>: instead of locking whole samples to fixed GPU groups, it decomposes each bucket into minimal, self-contained <strong class="term" tabindex="0" role="button" data-term="cascade">cascades</strong> (Text Encoder, VAE, DiT) that dynamically adapt their parallelism degrees, physical GPU placements, and launch times.</p>
+        <p class="muted">Compare the exact 16-GPU training step from the paper (Figs. 1b, 3, and 9): Data A (13f, Bs=6), Data B (37f, Bs=3), Data C (105f, Bs=1), and Data D (113f, Bs=1).</p>
+      </div>
+
+      <div class="dp-card" id="dpExplainer" hidden>
+        <div class="dp-top">
+          <div>
+            <p class="mono-label accent">Concept · Parallelism → Dynamic Parallelism</p>
+            <h3 class="dp-title" id="dpTitle">Cascade-level dynamic parallelism</h3>
+            <p class="dp-sub" id="dpSub">Parallelism changes mid-step: after the short clip finishes, the long clip expands from 2 GPUs to all 4 GPUs.</p>
+          </div>
+          <div class="dp-controls">
+            <div class="dp-tabs" role="tablist" aria-label="Dynamic parallelism modes">
+              <button type="button" class="dp-tab" data-dp="0">1 · Static</button>
+              <button type="button" class="dp-tab" data-dp="1">2 · Per-sample</button>
+              <button type="button" class="dp-tab active" data-dp="2">3 · Per-cascade</button>
+            </div>
+            <button type="button" class="btn-sm dp-auto" id="dpAutoBtn" aria-pressed="true">Auto</button>
+            <button type="button" class="btn-sm dp-close" id="dpCloseBtn" aria-label="Hide animated demo">Hide &times;</button>
+          </div>
+        </div>
+        <div class="dp-stage">
+          <svg id="dpSvg" viewBox="0 0 920 186" role="img" aria-label="4-GPU visual comparison of static, sample-level dynamic, and cascade-level dynamic parallelism"></svg>
+        </div>
+        <div class="dp-foot">
+          <div class="dp-legend">
+            <span><i class="sw l-vae"></i>VAE</span>
+            <span><i class="sw l-dit"></i>DiT</span>
+            <span><i class="sw sw-slot"></i>Idle GPU</span>
+            <span class="leg-sep"></span>
+            <span class="mono small muted">Height = GPUs in parallel (SP) &middot; Width = time</span>
+          </div>
+          <span class="dp-badge mono" id="dpBadge">L expands SP=2 → SP=4 · 0% idle</span>
+        </div>
+      </div>
+
+      <div class="demo-card reveal" id="timelineDemo">
+        <div class="demo-head">
+          <div>
+            <h3 class="demo-title" id="tlTitle">Arachne — coordinated cascade schedule</h3>
+            <p class="demo-sub accent-text" id="tlSub">Data D dynamically uses 4 GPUs (Text) → 6 GPUs (VAE) → 12 GPUs (DiT) while A &amp; B fill the gaps.</p>
+          </div>
+          <div class="tl-metrics">
+            <div class="tl-kpi"><span class="mono-label term" tabindex="0" role="button" data-term="makespan">Makespan</span><b id="tlMakespan">31.4 s</b></div>
+            <div class="tl-kpi"><span class="mono-label">vs Static</span><b id="tlGain">−46.4%</b></div>
+            <div class="tl-kpi"><span class="mono-label">Max Idle</span><b id="tlIdle">2.1 s</b></div>
+          </div>
+        </div>
+
+        <div class="tl-controls">
+          <div class="tabs" role="tablist" aria-label="Schedule comparison">
+            <button class="tab" data-mode="static">Static (Megatron-LM) <span class="mono">58.6 s</span></button>
+            <button class="tab" data-mode="flexsp">Dynamic SP (FlexSP) <span class="mono">45.2 s</span></button>
+            <button class="tab active" data-mode="arachne">Arachne Cascades <span class="mono">31.4 s</span></button>
+          </div>
+          <button class="btn-sm primary" id="tlReplay">Replay</button>
+        </div>
+
+        <div class="gantt-wrap">
+          <svg id="ganttSvg" viewBox="0 0 960 368" role="img" aria-label="16-GPU execution timeline comparison"></svg>
+        </div>
+
+        <div class="legend">
+          <span><i class="sw l-te"></i>Text Encoder</span>
+          <span><i class="sw l-vae"></i>VAE</span>
+          <span><i class="sw l-dit"></i>DiT (Fw + Bw)</span>
+          <span><i class="sw l-idle"></i>GPU Idle</span>
+          <span class="leg-sep"></span>
+          <span class="mono small muted">Batches: <b>A</b> 13f (Bs=6) &middot; <b>B</b> 37f (Bs=3) &middot; <b>C</b> 105f (Bs=1) &middot; <b>D</b> 113f (Bs=1)</span>
+        </div>
+        <p class="small muted tl-note">Illustrative module-level reconstruction matching the exact paper timings and parallelism assignments reported in Figs. 1b, 3, and 9 (58.6 s → 45.2 s → 31.4 s; 30.5% faster than FlexSP).</p>
+      </div>
+
+      <div class="callout callout-compact reveal">
+        <div>
+          <p class="mono-label accent">Broader perspective · Cascades beyond T2V training</p>
+          <p class="callout-body">Multi-stage cascades are emerging as a shared runtime abstraction across multimodal AI — from T2V training (<span class="mono small">Text Encoder → VAE → DiT</span>, Arachne) to interactive serving (<span class="mono small">ASR → LLM → TTS</span> and <span class="mono small">VLM → VLA</span>, e.g., <a class="inline-link" href="https://www.sglang.io/blog/omni-interactive-runtime" target="_blank" rel="noopener">SGLang-Omni&nbsp;↗</a>).</p>
+        </div>
+        <p class="callout-side">Across both training and serving, the core systems challenge is the same: coordinating <strong>stages, state, and timing</strong> across heterogeneous hardware.</p>
+      </div>
+    </section>
+
+    <!-- ============================== mechanisms (accordion) -->
+    <section id="mechanisms" class="section wrap" data-section="mechanisms">
+      <div class="eyebrow reveal"><span>04 / System mechanisms</span><span>Spatial + temporal + runtime.</span></div>
+      <h2 class="h2 reveal">Three components behind the <em>speedup</em>.</h2>
+
+      <div class="accordion-split reveal">
+        <div class="accordion" id="mechAcc">
+          <button class="acc-item open" data-idx="0">
+            <span class="acc-title">Cascade-level parallelism planner</span><span class="acc-pm">&minus;</span>
+            <span class="acc-body">Decomposes each training batch into a DAG of cascades and formulates makespan minimization as an MILP. Analytical + XGBoost residual cost models estimate VAE tile latency, while a DiT model captures O(S²) attention and per-token activation memory. An anytime genetic algorithm decouples parallelism search from fast critical-path list scheduling — reaching 90% of the 600 s solver in ~8.7 s on 32 GPUs, fully overlapped on host CPUs.</span>
+          </button>
+          <button class="acc-item" data-idx="1">
+            <span class="acc-title">Topology-aware resource mapper</span><span class="acc-pm">+</span>
+            <span class="acc-body">Refines the logical DAG onto physical GPUs using a 4-level intra-cascade priority: (1) within-node NVLink placement, (2) balanced cross-node split (e.g. 2+2 instead of 1+3), (3) multi-rail NIC-coordinated alignment to keep traffic on a single leaf switch and bypass the spine, and (4) intra-node PCIe/NUMA distance minimization. Inter-cascade placement maximizes GPU overlap between producer and consumer.</span>
+          </button>
+          <button class="acc-item" data-idx="2">
+            <span class="acc-title">Runtime executor</span><span class="acc-pm">+</span>
+            <span class="acc-body">Rapidly re-tasks GPUs across cascades via two mechanisms. Adaptive inter-cascade handoff uses in-place GPU caching for overlapping groups and an asynchronous multi-broker CPU Gloo pipeline for disjoint groups. To keep gradients mathematically exact despite heterogeneous accumulation, a two-phase representative sync finds a <span class="term" tabindex="0" role="button" data-term="exactcover">minimum exact cover</span> (e.g. {A,C} + {B,D} = G*), All-Reduces once, and broadcasts to peers.</span>
+          </button>
+        </div>
+
+        <div class="acc-preview">
+          <!-- Pane 0: Cascade DAG & GA compaction -->
+          <div class="preview-pane show" data-pane="0">
+            <svg viewBox="0 0 560 360" class="mech-svg" aria-label="Cascade DAG and genetic algorithm schedule compaction">
+              <text x="26" y="34" class="lbl">1 · Sample → Cascade DAG</text>
+              <g transform="translate(26 52)">
+                <rect x="0" y="0" width="94" height="32" rx="6" class="box" /><text x="47" y="21" class="c">Text · A</text>
+                <rect x="122" y="0" width="94" height="32" rx="6" class="box" /><text x="169" y="21" class="c">VAE · A</text>
+                <rect x="244" y="0" width="124" height="32" rx="6" class="box accent" /><text x="306" y="21" class="c">DiT · A (SP=4)</text>
+                <path d="M94 16 H122 M216 16 H244" class="flow" />
+                <rect x="0" y="48" width="94" height="32" rx="6" class="box" /><text x="47" y="69" class="c">Text · B</text>
+                <rect x="122" y="48" width="94" height="32" rx="6" class="box" /><text x="169" y="69" class="c">VAE · B</text>
+                <rect x="244" y="48" width="196" height="32" rx="6" class="box accent" /><text x="342" y="69" class="c">DiT · B (SP=8)</text>
+                <path d="M94 64 H122 M216 64 H244" class="flow" />
+              </g>
+              <line x1="26" y1="158" x2="534" y2="158" class="sep" />
+              <text x="26" y="186" class="lbl">2 · Cost Models (one-time offline profile ~15 min)</text>
+              <rect x="26" y="200" width="244" height="66" rx="8" class="box" />
+              <text x="38" y="225" class="mini accent-fill">VAE · tile sim + XGBoost</text>
+              <text x="38" y="247" class="mini">300 profiles · residual fit</text>
+              <rect x="290" y="200" width="244" height="66" rx="8" class="box" />
+              <text x="302" y="225" class="mini blue-fill">DiT · α₁BS + α₂BS²/k + comm</text>
+              <text x="302" y="247" class="mini">1,002 profiles · O(S²) attn</text>
+              <text x="26" y="298" class="lbl">3 · Anytime GA + List Scheduler (CPU async prefetch)</text>
+              <rect x="26" y="310" width="508" height="28" rx="6" class="box" />
+              <rect x="28" y="312" width="102" height="24" rx="4" fill="#4774a6" />
+              <rect x="134" y="312" width="150" height="24" rx="4" fill="#d97224" />
+              <rect x="288" y="312" width="188" height="24" rx="4" fill="#4e9a46" />
+              <text x="79" y="328" class="c tiny">Gen 1</text>
+              <text x="209" y="328" class="c tiny">Gen 19 (90% opt)</text>
+              <text x="382" y="328" class="c tiny">Prefetched plan</text>
+            </svg>
+          </div>
+
+          <!-- Pane 1: Interactive Fig. 5 topology placement -->
+          <div class="preview-pane" data-pane="1">
+            <div class="topo-bar">
+              <span class="topo-lbl">SP=4 placement across 2 nodes (Fig. 5)</span>
+              <div class="topo-pills">
+                <button class="t-btn" data-topo="unbal">1+3</button>
+                <button class="t-btn" data-topo="bal">2+2</button>
+                <button class="t-btn active" data-topo="nic">NIC-coord.</button>
+              </div>
+            </div>
+            <svg viewBox="0 0 560 306" id="topoSvg" class="mech-svg" aria-label="Network topology-aware GPU placement"></svg>
+            <p class="topo-cap mono" id="topoCap">Aligned NIC indices (0,1 on both nodes) keep all traffic on Leaf 0–1 — completely bypassing the Spine switches.</p>
+          </div>
+
+          <!-- Pane 2: Data handoff + exact cover sync -->
+          <div class="preview-pane" data-pane="2">
+            <svg viewBox="0 0 560 360" class="mech-svg" aria-label="Adaptive handoff and exact-cover gradient synchronization">
+              <text x="26" y="34" class="lbl">Adaptive Inter-Cascade Data Handoff</text>
+              <rect x="26" y="50" width="244" height="84" rx="8" class="box accent" />
+              <text x="40" y="74" class="mini accent-fill">Overlapping GPUs → in-place</text>
+              <rect x="42" y="88" width="90" height="28" rx="4" fill="#2a3548" stroke="#4774a6" /><text x="87" y="106" class="c tiny">VAE GPUs</text>
+              <rect x="92" y="94" width="90" height="28" rx="4" fill="rgba(217,114,36,.35)" stroke="#d97224" /><text x="137" y="112" class="c tiny">DiT GPUs</text>
+              <text x="192" y="106" class="mini">0-copy</text>
+
+              <rect x="290" y="50" width="244" height="84" rx="8" class="box" />
+              <text x="304" y="74" class="mini blue-fill">Disjoint → async Gloo broker</text>
+              <rect x="306" y="92" width="58" height="26" rx="4" fill="#2a3548" /><text x="335" y="109" class="c tiny">Prod</text>
+              <rect x="383" y="92" width="58" height="26" rx="4" fill="#1e293b" stroke="#64748b" /><text x="412" y="109" class="c tiny">CPU</text>
+              <rect x="460" y="92" width="58" height="26" rx="4" fill="#3a2618" stroke="#d97224" /><text x="489" y="109" class="c tiny">Cons</text>
+              <path d="M364 105 H383 M441 105 H460" class="flow blue" />
+
+              <line x1="26" y1="158" x2="534" y2="158" class="sep" />
+              <text x="26" y="186" class="lbl">Heterogeneous Gradient Sync (Minimum Exact Cover)</text>
+              <rect x="26" y="206" width="150" height="58" rx="8" class="box accent" />
+              <text x="101" y="230" class="c">GPUs 2–3</text>
+              <text x="101" y="250" class="c tiny accent-fill">holds {G_A + G_C}</text>
+              <rect x="205" y="206" width="150" height="58" rx="8" class="box accent" />
+              <text x="280" y="230" class="c">GPUs 8–15</text>
+              <text x="280" y="250" class="c tiny accent-fill">holds {G_B + G_D}</text>
+              <rect x="384" y="206" width="150" height="58" rx="8" class="box" opacity="0.7" />
+              <text x="459" y="230" class="c">Non-rep. peers</text>
+              <text x="459" y="250" class="c tiny">e.g. {G_A} only</text>
+
+              <path d="M101 264 V290 H280 V264" class="flow" />
+              <rect x="106" y="290" width="168" height="36" rx="8" fill="#1e3a5f" stroke="#60a5fa" />
+              <text x="190" y="313" class="c">Phase 1 · All-Reduce = G*</text>
+              <path d="M274 308 H459 V264" class="flow blue" />
+              <text x="366" y="328" class="c tiny blue-fill">Phase 2 · Broadcast G*</text>
+              <text x="26" y="346" class="mini">Mathematically identical to static DP update — zero double-counting.</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== video chapter showcase -->
+    <section id="showcase" class="section wrap" data-section="showcase">
+      <div class="eyebrow reveal"><span>05 / System in motion</span><span>Measured on H100 GPUs.</span></div>
+      <h2 class="h2 reveal">Arachne <em>in motion</em>.</h2>
+      <div class="showcase">
+        <article class="show-card reveal" data-seek="11.6">
+          <div class="show-media">
+            <video src="media/clip-step.mp4" poster="media/clip-step.jpg" autoplay muted loop playsinline></video>
+            <span class="show-play">Watch chapter &rarr;</span>
+          </div>
+          <h3>One training step</h3>
+          <p>Real <code>schedule_30</code> replay (16 GPUs): cascades flow across GPU groups via Gloo and in-place handoffs — cutting step time from 49.8 s to 26.5 s (−47%).</p>
+        </article>
+        <article class="show-card reveal" data-seek="29.6">
+          <div class="show-media">
+            <video src="media/clip-cluster.mp4" poster="media/clip-cluster.jpg" autoplay muted loop playsinline></video>
+            <span class="show-play">Watch chapter &rarr;</span>
+          </div>
+          <h3>Real 1080p run</h3>
+          <p>33 measured Stage 3 iterations with live H100 compute/idle walls, cumulative steps, and 3,768 video frames processed.</p>
+        </article>
+        <article class="show-card reveal" data-seek="65.8">
+          <div class="show-media">
+            <video src="media/clip-scale.mp4" poster="media/clip-scale.jpg" autoplay muted loop playsinline></video>
+            <span class="show-play">Watch chapter &rarr;</span>
+          </div>
+          <h3>Scaling trend</h3>
+          <p>Throughput speedups grow with model size (1.35× → 1.43×) and frame heterogeneity, holding up to 64 GPUs.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================== evaluation results (Evolving Infra 3-card evidence layout) -->
+    <section id="results" class="section wrap" data-section="results">
+      <div class="eyebrow reveal"><span>06 / The evidence</span><span>Measured on 16–64 H100 GPUs.</span></div>
+      <h2 class="h2 reveal">What changes<br /><em>in real T2V training?</em></h2>
+      <div class="two-col reveal">
+        <p class="lead">Start with end-to-end training across curriculum stages. Then see how load balance holds as batches shift, and isolate where each gain comes from.</p>
+        <p class="muted">All results come from the SC ’26 experiment logs on an H100-80GB cluster (8 GPUs/node, NVLink + 8×400 Gbps IB). Every system shares identical bucketing, adaptive batching, and activation checkpointing; measurements average 50 iterations after a 10-iteration warm-up.</p>
+      </div>
+
+      <!-- Card 1: Whole-system benchmarks (3-tab paired annotated vertical bar charts) -->
+      <article class="ev-card reveal" id="evWhole">
+        <header class="ev-head">
+          <h3>Does the whole system help?</h3>
+          <p class="ev-answer">Faster iterations and far less GPU idle time across stages, models, and cluster scale.</p>
+          <p class="ev-meta mono" id="evWholeMeta">HunyuanVideo-13B &middot; 16 H100 GPUs &middot; Stage 1 (360p), Stage 2 (720p), and Stage 3 (1080p)</p>
+        </header>
+
+        <div class="ev-tabs" role="tablist" aria-label="Benchmark suite">
+          <button class="ev-tab active" data-evtab="stages">Progressive stages <span class="mono">360p → 1080p</span></button>
+          <button class="ev-tab" data-evtab="scale">Model &amp; frame scale <span class="mono">1.3B–13B · 53–105f</span></button>
+          <button class="ev-tab" data-evtab="cluster">Cluster scale <span class="mono">16 → 64 GPUs</span></button>
+        </div>
+
+        <div class="chart-pair">
+          <div class="chart-box">
+            <h4 class="chart-title" id="evTitleL">Average iteration time</h4>
+            <p class="chart-sub" id="evSubL">Seconds &middot; lower is better</p>
+            <svg id="evChartL" viewBox="0 0 460 250" class="ev-svg" role="img" aria-label="Left comparison chart"></svg>
+          </div>
+          <div class="chart-box">
+            <h4 class="chart-title" id="evTitleR">Average GPU idle ratio</h4>
+            <p class="chart-sub" id="evSubR">Percent of step idle &middot; lower is better</p>
+            <svg id="evChartR" viewBox="0 0 460 250" class="ev-svg" role="img" aria-label="Right comparison chart"></svg>
+          </div>
+        </div>
+
+        <div class="ev-legend">
+          <span><i class="sw sw-meg"></i>Megatron-LM</span>
+          <span><i class="sw sw-flex"></i>FlexSP</span>
+          <span><i class="sw sw-ara"></i>Arachne</span>
+        </div>
+
+        <p class="ev-takeaway" id="evWholeTake"></p>
+
+        <details class="ev-drawer">
+          <summary>Measurement and baseline comparison</summary>
+          <div class="drawer-body drawer-prose">
+            <p>Progressive curriculum stages evaluate WebVid (~7M clips, 360p), Koala (~20M clips, 720p), and an internal Lynx dataset (~10M clips, 1080p). All four systems share identical frame bucketing, adaptive batching, and activation checkpointing (max 129 frames at 720p; capped at 57 frames at 1080p due to memory limits). Reported iteration times and idle ratios average 50 consecutive iterations after 10 warm-up steps.</p>
+            <p><strong>DeepSpeed (Ulysses SP)</strong> tracks within 2–4% of Megatron-LM across every tested stage — omitted from the grouped bars for visual clarity: <strong>Stage 1</strong> 24.14 s / 32.8% idle (Arachne 1.13× faster), <strong>Stage 2</strong> 46.25 s / 37.6% idle (1.42×), and <strong>Stage 3</strong> 42.96 s / 45.8% idle (1.59×).</p>
+            <p><strong>Why is Stage 3 (1080p) shorter in absolute seconds than Stage 2 (720p)?</strong> At 1080p, GPU memory caps sequence length at 57 frames, shifting batches toward shorter clips with less total FLOPs per step. Yet disparity across buckets is sharper at 1080p, pushing Megatron-LM idle ratio to 47.0% while Arachne keeps it at 8.1%.</p>
+          </div>
+        </details>
+      </article>
+
+      <!-- Card 2: Dynamic 50-iter replay + 16-GPU snapshot strip + hero stat rail -->
+      <article class="ev-card reveal" id="evShift">
+        <header class="ev-head">
+          <h3>Can it stay balanced as batches shift every step?</h3>
+          <p class="ev-answer">Batches fluctuate across 720p and 1080p. Per-GPU load stays flat.</p>
+          <p class="ev-meta mono">HunyuanVideo-13B &middot; 16 H100 GPUs &middot; 50 consecutive iterations (720p → 1080p)</p>
+        </header>
+        <p class="ev-intro">Every T2V batch mixes variable clip lengths and shifts resolution from 720p (Koala) to 1080p (<span class="term" tabindex="0" role="button" data-term="lynx">Lynx</span>, internal). Static schedules stall behind the heaviest rank on every single step.</p>
+
+        <div class="replay-split">
+          <div class="replay-box">
+            <div class="rep-top">
+              <div>
+                <p class="rep-kicker mono">Batch heterogeneity &rarr; per-GPU balance</p>
+                <p class="rep-sub">50 measured iterations replayed</p>
+              </div>
+              <button class="btn-sm" id="repToggle" type="button">Pause</button>
+            </div>
+
+            <div class="replay-phases">
+              <button class="rep-phase active" data-start="0" type="button">
+                <strong>720p &middot; Koala</strong>
+                <span class="mono">Iters 1–22</span>
+              </button>
+              <button class="rep-phase" data-start="22" type="button">
+                <strong>1080p &middot; Lynx</strong>
+                <span class="mono">Iters 23–50</span>
+              </button>
+            </div>
+            <div class="rep-track" aria-hidden="true">
+              <div class="rep-fill" id="repFill"></div>
+            </div>
+
+            <div class="rep-live">
+              <p class="rep-live-hdr mono" id="repIterLbl">ITERATION 14 / 50 &middot; 720P</p>
+              <div class="cv-meters" id="cvMeters"></div>
+            </div>
+
+            <div class="rep-strip-sec">
+              <p class="rep-live-hdr mono">Measured 16-GPU load snapshot &middot; Iter 29 (720p, TFLOPS)</p>
+              <div class="strip-row">
+                <div class="strip-meta">
+                  <strong>Megatron-LM</strong>
+                  <span class="mono">CV 0.354 &middot; 2.75× max/min</span>
+                </div>
+                <div class="gpu-strip" id="gpuStripMeg"></div>
+              </div>
+              <div class="strip-row">
+                <div class="strip-meta">
+                  <strong class="accent-text">Arachne</strong>
+                  <span class="mono">CV 0.025 &middot; 1.09× max/min</span>
+                </div>
+                <div class="gpu-strip" id="gpuStripAra"></div>
+              </div>
+              <p class="rep-foot mono">Values in thousands of TFLOPS (e.g. 6.7 = 6,729 TFLOPS). Darker slate marks bottleneck ranks; uniform orange marks balanced load.</p>
+            </div>
+          </div>
+
+          <aside class="stat-rail" aria-label="50-iteration balance summary">
+            <p class="rail-eyebrow mono">Balance over 50 iterations</p>
+            <div class="rail-stat">
+              <div class="stat-big">6.6<span>×</span></div>
+              <p class="stat-desc">lower mean imbalance (CV) than Megatron-LM</p>
+              <p class="stat-delta mono">0.511 → 0.077</p>
+            </div>
+            <div class="rail-stat">
+              <div class="stat-big">3.0<span>×</span></div>
+              <p class="stat-desc">lower mean imbalance than FlexSP</p>
+              <p class="stat-delta mono">0.231 → 0.077</p>
+            </div>
+            <p class="rail-note">At iteration 29 (720p), Arachne cuts peak-rank bottleneck compute from 6,729 to 4,631 TFLOPS (−31%) and keeps all 16 GPUs within 1.09× of each other.</p>
+          </aside>
+        </div>
+
+        <details class="ev-drawer">
+          <summary>Measured 50-iteration CV trace (Fig. 11)</summary>
+          <div class="drawer-body">
+            <p class="chart-sub" style="margin-bottom:8px">Coefficient of variation across 16 ranks &middot; 720p (22 iters) → 1080p (28 iters) &middot; lower is better</p>
+            <svg id="cvSvg" viewBox="0 0 520 230" class="data-svg drawer-svg" role="img" aria-label="CV stability over 50 iterations"></svg>
+            <div class="bal-stats mono" id="cvStats"></div>
+          </div>
+        </details>
+
+        <details class="ev-drawer">
+          <summary>Per-rank TFLOPS breakdown at iteration 29 (Fig. 10)</summary>
+          <div class="drawer-body">
+            <div class="box-top" style="margin-bottom:6px">
+              <p class="chart-sub" style="margin:0">720p &middot; 16 GPUs &middot; hatched region = idle imbalance gap</p>
+              <div class="mini-tabs" id="balTabs">
+                <button class="m-tab" data-sys="Megatron-LM" type="button">Megatron</button>
+                <button class="m-tab" data-sys="FlexSP" type="button">FlexSP</button>
+                <button class="m-tab active" data-sys="Arachne" type="button">Arachne</button>
+              </div>
+            </div>
+            <svg id="balSvg" viewBox="0 0 520 235" class="data-svg drawer-svg" role="img" aria-label="Per-rank TFLOPS balance chart"></svg>
+            <div class="bal-stats mono" id="balStats"></div>
+          </div>
+        </details>
+      </article>
+
+      <!-- Card 3: Attribution & zero-overhead planning -->
+      <article class="ev-card reveal" id="evAttr">
+        <header class="ev-head">
+          <h3>Where does the improvement come from?</h3>
+          <p class="ev-answer">Topology-aware placement saves up to 19.3%. Planning adds zero GPU overhead.</p>
+          <p class="ev-meta mono">HunyuanVideo-13B &middot; 16–64 H100 GPUs &middot; Table III, Figs. 12 &amp; 13</p>
+        </header>
+
+        <div class="chart-pair">
+          <div class="chart-box">
+            <h4 class="chart-title">Topology-aware placement avoids cross-node stalls.</h4>
+            <p class="chart-sub">Avg iteration time across stages (s) &middot; lower is better</p>
+            <svg id="evMapperSvg" viewBox="0 0 460 250" class="ev-svg" role="img" aria-label="Mapper ablation across three stages"></svg>
+            <div class="ev-legend inline">
+              <span><i class="sw sw-meg"></i>w/o Mapper</span>
+              <span><i class="sw sw-ara"></i>Full Arachne</span>
+            </div>
+            <p class="box-note">Disabling the mapper slows Stage 2 by +12.5% and Stage 3 by +19.3% as cross-node collectives hit contended leaf/spine links.</p>
+          </div>
+
+          <div class="chart-box attr-right">
+            <h4 class="chart-title">Intra-cascade placement drives most of the spatial gain.</h4>
+            <p class="chart-sub">Stage 3 (1080p) &middot; iteration time relative to Arachne &middot; lower is better</p>
+            <div class="norm-bars" id="attrNormBars"></div>
+            <p class="box-note">Confining collectives inside NVLink domains and aligning InfiniBand NIC indices accounts for the largest share of spatial savings (+13.7% slower if disabled).</p>
+            <div class="attr-callout">
+              <p>Host CPU look-ahead hides planner search completely — amortized planning overhead is <strong class="accent-text">0.0 s</strong> across 16–64 GPUs, and the anytime GA reaches <strong class="accent-text">90%</strong> of a 600 s MILP solver in <strong class="accent-text">8.7 s</strong>.</p>
+            </div>
+          </div>
+        </div>
+
+        <details class="ev-drawer">
+          <summary>Planner scaling (16–64 GPUs) &amp; anytime GA convergence (Figs. 12 &amp; 13)</summary>
+          <div class="drawer-body">
+            <div class="box-top" style="margin-bottom:6px">
+              <div>
+                <p class="chart-title" id="planTitle">Planning vs training time (16–64 GPUs)</p>
+                <p class="chart-sub" id="planSub" style="margin-bottom:0">Fig. 12 &middot; host CPU look-ahead hides raw planning latency</p>
+              </div>
+              <div class="mini-tabs" id="planTabs">
+                <button class="m-tab active" data-pv="overhead" type="button">Overhead</button>
+                <button class="m-tab" data-pv="anytime" type="button">Anytime GA</button>
+              </div>
+            </div>
+            <svg id="planSvg" viewBox="0 0 520 240" class="data-svg drawer-svg" role="img" aria-label="Planner overhead and anytime convergence"></svg>
+            <p class="small muted" id="planNote" style="margin:8px 0 0"></p>
+          </div>
+        </details>
+
+        <details class="ev-drawer">
+          <summary>Full 3-stage ablation table (Table III)</summary>
+          <div class="drawer-body">
+            <table class="tbl" id="ablTable"></table>
+          </div>
+        </details>
+      </article>
+    </section>
+
+    <!-- ============================== research band (Evolving Infra style) -->
+    <section id="research" class="research-band" data-section="research">
+      <div class="wrap research-inner">
+        <div class="eyebrow reveal"><span>07 / The research</span><span>Accepted at SC ’26 · Chicago.</span></div>
+        <div class="research-head reveal">
+          <div>
+            <h2 class="h2">Built for <em>heterogeneous</em> T2V workloads.</h2>
+            <p class="paper-title">Arachne: Orchestrating Cascades for Efficient Text-to-Video Model Training</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn-solid" href="https://doi.ieeecomputersociety.org/10.1109/SC51908.2026.00050" target="_blank" rel="noopener">Paper (IEEE DOI) ↗</a>
+            <a class="btn-outline" href="https://github.com/woshipapa/Arachne_artifact" target="_blank" rel="noopener">Code ↗</a>
+          </div>
+        </div>
+        <p class="authors reveal">Peng Yu<sup>2,1</sup>, Yuankai Fan<sup>1,*</sup>, Yang Qiu<sup>1</sup>, Tian Li<sup>1</sup>, Bihuan Chen<sup>2</sup>, Yin Chen<sup>1</sup>, Qizhen Weng<sup>1,*</sup></p>
+        <p class="affil reveal mono small"><sup>1</sup> Institute of Artificial Intelligence (TeleAI), China Telecom, Shanghai &middot; <sup>2</sup> College of Computer Science and Artificial Intelligence, Fudan University, Shanghai &middot; * Corresponding authors</p>
+
+        <div class="code-card reveal" id="bibtex">
+          <div class="code-head"><span class="mono">BibTeX · SC ’26</span><button class="btn-sm" id="copyBib">Copy</button></div>
+<pre id="bibText">@inproceedings{yu2026arachne,
+  title     = {Arachne: Orchestrating Cascades for Efficient
+               Text-to-Video Model Training},
+  author    = {Yu, Peng and Fan, Yuankai and Qiu, Yang and Li, Tian
+               and Chen, Bihuan and Chen, Yin and Weng, Qizhen},
+  booktitle = {Proc. Int. Conf. for High Performance Computing,
+               Networking, Storage and Analysis (SC '26)},
+  doi       = {10.1109/SC51908.2026.00050},
+  year      = {2026}
+}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================== footer -->
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand small" href="#top"><span>ARACHNE</span></a>
+      <span class="muted">Orchestrating cascades for efficient text-to-video training.</span>
+      <a href="#top" class="back-top mono">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
