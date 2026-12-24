@@ -68,15 +68,15 @@
   const TL_MODES = {
     static: {
       title: 'Static parallelism (Megatron-LM) — DP=4, SP=4',
-      sub: 'All four buckets launch together on fixed 4-GPU groups. Data A finishes in 6.0 s and waits 52.6 s.',
+      sub: 'All four buckets launch together on fixed 4-GPU groups. Bucket A finishes in 6.0 s and waits 52.6 s.',
       makespan: 58.6,
       maxIdle: 52.6,
       bars: [
         // [gStart, gEnd, t0, t1, kind, label]
         [0, 3, 0, 1.0, 'te', ''], [0, 3, 1.0, 2.5, 'vae', ''], [0, 3, 2.5, 6.0, 'dit', 'A'], [0, 3, 6.0, 58.6, 'idle', '52.6 s idle'],
-        [4, 7, 0, 1.1, 'te', 'B'], [4, 7, 1.1, 4.1, 'vae', ''], [4, 7, 4.1, 19.7, 'dit', 'B · 37f (Bs=3)'], [4, 7, 19.7, 58.6, 'idle', '38.9 s idle'],
-        [8, 11, 0, 1.2, 'te', 'C'], [8, 11, 1.2, 6.8, 'vae', ''], [8, 11, 6.8, 45.2, 'dit', 'C · 105f (Bs=1)'], [8, 11, 45.2, 58.6, 'idle', '13.4 s idle'],
-        [12, 15, 0, 1.2, 'te', 'D'], [12, 15, 1.2, 7.2, 'vae', ''], [12, 15, 7.2, 58.6, 'dit', 'D · 113f (Bs=1)'],
+        [4, 7, 0, 1.1, 'te', 'B'], [4, 7, 1.1, 4.1, 'vae', ''], [4, 7, 4.1, 19.7, 'dit', 'B · 37f ×3'], [4, 7, 19.7, 58.6, 'idle', '38.9 s idle'],
+        [8, 11, 0, 1.2, 'te', 'C'], [8, 11, 1.2, 6.8, 'vae', ''], [8, 11, 6.8, 45.2, 'dit', 'C · 105f ×1'], [8, 11, 45.2, 58.6, 'idle', '13.4 s idle'],
+        [12, 15, 0, 1.2, 'te', 'D'], [12, 15, 1.2, 7.2, 'vae', ''], [12, 15, 7.2, 58.6, 'dit', 'D · 113f ×1'],
       ],
     },
     flexsp: {
@@ -93,7 +93,7 @@
     },
     arachne: {
       title: 'Arachne — coordinated cascade schedule',
-      sub: 'Data D dynamically scales across 4 GPUs (Text) → 6 GPUs (VAE) → 12 GPUs (DiT) while A & B fill the idle slots.',
+      sub: 'Bucket D scales from 4 GPUs (Text) → 6 GPUs (VAE) → 12 GPUs (DiT) while shorter clips fill the idle slots.',
       makespan: 31.4,
       maxIdle: 2.1,
       bars: [
@@ -505,7 +505,7 @@
     const svgL = $('#evChartL'), svgR = $('#evChartR');
     if (tab === 'stages') {
       const s = D.stages;
-      $('#evWholeMeta').textContent = 'HunyuanVideo-13B · 16 H100 GPUs · Stage 1 (360p), Stage 2 (720p), and Stage 3 (1080p)';
+      $('#evWholeMeta').textContent = 'HunyuanVideo-13B · 16 H100 GPUs · 360p (WebVid), 720p (Koala), and 1080p (Lynx)';
       $('#evTitleL').textContent = 'Average iteration time';
       $('#evSubL').textContent = 'Seconds · lower is better';
       $('#evTitleR').textContent = 'Average GPU idle ratio';
@@ -513,7 +513,7 @@
 
       drawAnnotatedBars(svgL, {
         groups: s.map((st, i) => ({
-          label: `${st.name}\n${['360p', '720p', '1080p'][i]}`,
+          label: `${['360p', '720p', '1080p'][i]}\n${['WebVid', 'Koala', 'Lynx'][i]}`,
           values: [st.times['Megatron-LM'], st.times.FlexSP, st.times.Arachne],
         })),
         series: EV_SERIES_3,
@@ -525,7 +525,7 @@
       const redPct = Math.round(((s[2].idle['Megatron-LM'] - s[2].idle.Arachne) / s[2].idle['Megatron-LM']) * 100);
       drawAnnotatedBars(svgR, {
         groups: s.map((st, i) => ({
-          label: `${st.name}\n${['360p', '720p', '1080p'][i]}`,
+          label: `${['360p', '720p', '1080p'][i]}\n${['WebVid', 'Koala', 'Lynx'][i]}`,
           values: [st.idle['Megatron-LM'], st.idle.FlexSP, st.idle.Arachne],
         })),
         series: EV_SERIES_3,
@@ -536,7 +536,7 @@
         callout: { groupIdx: 2, fromSeriesIdx: 0, toSeriesIdx: 2, label: `−${redPct}%` },
       });
 
-      $('#evWholeTake').innerHTML = `On <b>Stage 3 (Lynx · 1080p)</b>, Arachne cuts average iteration time from 44.29 s to <b>26.80 s</b> — <b>1.65×</b> faster than Megatron-LM, <b>1.59×</b> faster than DeepSpeed, and <b>1.35×</b> faster than FlexSP — while dropping GPU idle ratio from 47.0% to <b>8.1%</b>.`;
+      $('#evWholeTake').innerHTML = `At <b>1080p (Lynx)</b>, Arachne cuts average iteration time from 44.29 s to <b>26.80 s</b> — <b>1.65×</b> faster than Megatron-LM, <b>1.59×</b> faster than DeepSpeed, and <b>1.35×</b> faster than FlexSP — while dropping GPU idle ratio from 47.0% to <b>8.1%</b>.`;
     } else if (tab === 'scale') {
       const m = D.scalability.model.groups;
       const f = D.scalability.frames.groups;
@@ -790,9 +790,9 @@
 
     drawAnnotatedBars($('#evMapperSvg'), {
       groups: [
-        { label: 'Stage 1\n360p', values: [noMap.s1, full.s1] },
-        { label: 'Stage 2\n720p', values: [noMap.s2, full.s2] },
-        { label: 'Stage 3\n1080p', values: [noMap.s3, full.s3] },
+        { label: '360p\nWebVid', values: [noMap.s1, full.s1] },
+        { label: '720p\nKoala', values: [noMap.s2, full.s2] },
+        { label: '1080p\nLynx', values: [noMap.s3, full.s3] },
       ],
       series: [
         { name: 'w/o Mapper', fill: EV_COL.meg, stroke: EV_COL.megStroke },
@@ -828,7 +828,7 @@
 
   // ------------------------------------------------------------ Card 3 drawer b: Full ablation table (Table III)
   $('#ablTable').innerHTML = `
-    <thead><tr><th>Method</th><th>Stage 1<span>360p</span></th><th>Stage 2<span>720p</span></th><th>Stage 3<span>1080p</span></th></tr></thead>
+    <thead><tr><th>Configuration</th><th>360p<span>WebVid</span></th><th>720p<span>Koala</span></th><th>1080p<span>Lynx</span></th></tr></thead>
     <tbody>
       ${D.ablation.map((r) => `
         <tr class="${r.hl ? 'hl' : ''}">
@@ -848,7 +848,7 @@
     if (view === 'overhead') {
       const p = D.planning;
       $('#planTitle').textContent = 'Planning vs training time (16–64 GPUs)';
-      $('#planSub').textContent = 'Fig. 12 · host CPU look-ahead hides raw planning latency';
+      $('#planSub').textContent = 'Host CPU look-ahead hides raw planning latency';
       $('#planNote').textContent = 'Because extra cluster nodes also contribute host CPU cores, look-ahead prefetching masks the raw planning time completely (amortized ≈ 0 s across 16–64 GPUs).';
       const maxY = 160;
       const X = (i) => ox + (i / (p.gpus.length - 1)) * pw;
@@ -885,8 +885,8 @@
     } else {
       const a = D.anytime;
       $('#planTitle').textContent = 'Anytime GA convergence (32 GPUs, 16 cascades)';
-      $('#planSub').textContent = 'Fig. 13b · median best makespan vs 600 s MILP reference';
-      $('#planNote').textContent = `Reaches 90% of the 600 s solver reference (${a.bestKnown.toFixed(2)} s) after just ~${a.hit.gen} generations (${a.hit.timeSec.toFixed(1)} s). Mean 8-GPU optimality gaps stay ~3%: 2.96% (4), 3.10% (8), 2.89% (16 cascades).`;
+      $('#planSub').textContent = 'Median best makespan vs. 600 s exact-solver reference';
+      $('#planNote').textContent = `Reaches 90% of a 10-minute exact solver (${a.bestKnown.toFixed(2)} s) after ~${a.hit.gen} generations (${a.hit.timeSec.toFixed(1)} s) — fast enough to run completely hidden behind the previous GPU step.`;
       const minY = 32, maxY = 44;
       const X = (g) => ox + (g / a.maxGen) * pw;
       const Y = (v) => oy + ph - ((v - minY) / (maxY - minY)) * ph;
@@ -1295,13 +1295,13 @@
       },
       vae: {
         title: '3D VAE (Variational Autoencoder)',
-        tag: 'Stage 2',
+        tag: 'Latent encoder',
         body: 'Compresses raw video frames across both space and time into compact latent tokens before diffusion, cutting compute while preserving motion.',
         ex: 'Raw video pixels → compact 3D latent patches',
       },
       dit: {
         title: 'DiT (Diffusion Transformer)',
-        tag: 'Stage 3 · Bottleneck',
+        tag: 'Diffusion backbone',
         body: 'The transformer backbone that denoises video latents. Self-attention scales quadratically (O(L²)) with sequence length, dominating step time.',
         ex: '2× longer video → ~4× more attention compute',
       },
@@ -1337,9 +1337,9 @@
       },
       lynx: {
         title: 'Lynx Dataset',
-        tag: 'Internal · Stage 3',
-        body: 'An internal production-scale Text-to-Video dataset (~10M clips at 1080p) used for Stage 3 high-resolution curriculum evaluation in the paper.',
-        ex: 'Stage 1–2: WebVid (360p) · Koala (720p)<br>Stage 3: <b>Lynx (1080p, internal ~10M clips)</b>',
+        tag: 'Internal · 1080p',
+        body: 'An internal production-scale text-to-video dataset (~10M clips at 1080p) used for high-resolution training.',
+        ex: '360p: WebVid · 720p: Koala-36M<br>1080p: <b>Lynx (internal, ~10M clips)</b>',
       },
     };
 

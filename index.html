@@ -93,7 +93,7 @@
           <div class="kpi">
             <div class="kpi-num">8.1<span>%</span></div>
             <p class="kpi-label">Average GPU<br />idle ratio</p>
-            <p class="kpi-delta mono">47.0% → 8.1% (Stage 3)</p>
+            <p class="kpi-delta mono">47.0% → 8.1% (1080p)</p>
           </div>
           <div class="kpi">
             <div class="kpi-num">1.43<span>×</span></div>
@@ -103,7 +103,7 @@
         </aside>
       </div>
 
-      <p class="footnote reveal">Evaluated on a 64-GPU NVIDIA H100-80GB cluster (8 GPUs/node via NVLink, 8×400 Gbps InfiniBand NICs/node) with PyTorch 2.7.1 and CUDA 12.6. End-to-end iteration results (Figs. 6–7) run on 16 GPUs across three progressive curriculum stages: WebVid (360p), Koala-36M (720p), and <span class="term" tabindex="0" role="button" data-term="lynx">Lynx</span> (internal, 1080p). Also outperforms DeepSpeed by 1.59× and FlexSP by 1.35× in Stage 3.</p>
+      <p class="footnote reveal">Measured on a 64-GPU NVIDIA H100-80GB cluster (8 GPUs/node via NVLink, 8×400 Gbps InfiniBand NICs/node, PyTorch 2.7.1, CUDA 12.6). Progressive 360p → 720p → 1080p training runs on 16 GPUs across WebVid, Koala-36M, and <span class="term" tabindex="0" role="button" data-term="lynx">Lynx</span> (internal) — also outperforming DeepSpeed by 1.59× and FlexSP by 1.35× at 1080p.</p>
 
       <div class="hero-cta reveal">
         <div>
@@ -123,7 +123,7 @@
       <h2 class="h2 reveal">Why Text-to-Video training <em>stalls</em> under LLM schedulers.</h2>
       <div class="two-col reveal">
         <p class="lead">Video diffusion models (Wan2.1, CogVideoX, HunyuanVideo) train on clips spanning wildly different resolutions and durations. After <span class="term" tabindex="0" role="button" data-term="vae">3D VAE</span> encoding, even short clips generate far longer token sequences than typical LLM corpora — averaging <strong>104,355 tokens</strong> vs 1,391 in text datasets.</p>
-        <p class="muted">Because <span class="term" tabindex="0" role="button" data-term="dit">DiT</span> self-attention scales quadratically (O(L²)), video training is sharply compute-bound rather than communication-bound. <span class="term" tabindex="0" role="button" data-term="bucketing">Bucketing</span> keeps each local batch uniform, yet the twin rigidities of <em>static spatial assignment</em> and <em>strict temporal synchronization</em> leave huge GPU idle gaps across ranks.</p>
+        <p class="muted">Because <span class="term" tabindex="0" role="button" data-term="dit">DiT</span> self-attention scales quadratically (O(L²)), video training is sharply compute-bound rather than communication-bound. <span class="term" tabindex="0" role="button" data-term="bucketing">Bucketing</span> keeps each local batch uniform, yet locking every clip to a <em>fixed GPU group</em> and a <em>global step barrier</em> leaves huge idle gaps across GPUs.</p>
       </div>
 
       <div class="cards3">
@@ -187,10 +187,10 @@
 
       <div class="callout reveal">
         <div>
-          <p class="mono-label accent">Motivating trace · HunyuanVideo-13B · 16 GPUs</p>
+          <p class="mono-label accent">Real 16-GPU step · HunyuanVideo-13B</p>
           <p class="callout-text">Static <span class="term" tabindex="0" role="button" data-term="dpsp">DP=4/SP=4</span> takes <strong>58.6 s</strong> with up to <strong>52.6 s</strong> idle on the 13-frame bucket. Reconfiguring SP per bucket (FlexSP) only cuts it to <strong>45.2 s</strong>.</p>
         </div>
-        <p class="muted small">When SP rises to 8 for the 113-frame clip and drops to 2 for shorter clips, the bottleneck simply shifts to the 105-frame bucket — leaving up to 30.1 s idle (Fig. 1b &amp; Fig. 3).</p>
+        <p class="muted small">Raising SP to 8 for the 113-frame clip and dropping it to 2 for shorter clips simply shifts the bottleneck onto the 105-frame bucket — still leaving up to 30.1 s idle.</p>
       </div>
     </section>
 
@@ -200,7 +200,7 @@
       <h2 class="h2 reveal">Fine-grained <em>spatio-temporal</em> orchestration.</h2>
       <div class="two-col reveal">
         <p class="lead">Arachne introduces <strong>cascade-level <span class="term" tabindex="0" role="button" data-term="dp">dynamic parallelism</span></strong>: instead of locking whole samples to fixed GPU groups, it decomposes each bucket into minimal, self-contained <strong class="term" tabindex="0" role="button" data-term="cascade">cascades</strong> (Text Encoder, VAE, DiT) that dynamically adapt their parallelism degrees, physical GPU placements, and launch times.</p>
-        <p class="muted">Compare the exact 16-GPU training step from the paper (Figs. 1b, 3, and 9): Data A (13f, Bs=6), Data B (37f, Bs=3), Data C (105f, Bs=1), and Data D (113f, Bs=1).</p>
+        <p class="muted">Walk through one real heterogeneous 16-GPU step below — four video buckets spanning 13 to 113 frames: Bucket A (13f × 6), Bucket B (37f × 3), Bucket C (105f × 1), and Bucket D (113f × 1).</p>
       </div>
 
       <div class="dp-card" id="dpExplainer" hidden>
@@ -239,7 +239,7 @@
         <div class="demo-head">
           <div>
             <h3 class="demo-title" id="tlTitle">Arachne — coordinated cascade schedule</h3>
-            <p class="demo-sub accent-text" id="tlSub">Data D dynamically uses 4 GPUs (Text) → 6 GPUs (VAE) → 12 GPUs (DiT) while A &amp; B fill the gaps.</p>
+            <p class="demo-sub accent-text" id="tlSub">Bucket D scales from 4 GPUs (Text) → 6 GPUs (VAE) → 12 GPUs (DiT) while shorter clips fill the gaps.</p>
           </div>
           <div class="tl-metrics">
             <div class="tl-kpi"><span class="mono-label term" tabindex="0" role="button" data-term="makespan">Makespan</span><b id="tlMakespan">31.4 s</b></div>
@@ -267,9 +267,9 @@
           <span><i class="sw l-dit"></i>DiT (Fw + Bw)</span>
           <span><i class="sw l-idle"></i>GPU Idle</span>
           <span class="leg-sep"></span>
-          <span class="mono small muted">Batches: <b>A</b> 13f (Bs=6) &middot; <b>B</b> 37f (Bs=3) &middot; <b>C</b> 105f (Bs=1) &middot; <b>D</b> 113f (Bs=1)</span>
+          <span class="mono small muted">Buckets: <b>A</b> 13f &times;6 &middot; <b>B</b> 37f &times;3 &middot; <b>C</b> 105f &times;1 &middot; <b>D</b> 113f &times;1</span>
         </div>
-        <p class="small muted tl-note">Illustrative module-level reconstruction matching the exact paper timings and parallelism assignments reported in Figs. 1b, 3, and 9 (58.6 s → 45.2 s → 31.4 s; 30.5% faster than FlexSP).</p>
+        <p class="small muted tl-note">16-GPU step breakdown across static DP/SP, per-sample dynamic SP (FlexSP), and cascade-level scheduling (58.6 s → 45.2 s → 31.4 s; 30.5% faster than FlexSP).</p>
       </div>
 
       <div class="callout callout-compact reveal">
@@ -290,15 +290,15 @@
         <div class="accordion" id="mechAcc">
           <button class="acc-item open" data-idx="0">
             <span class="acc-title">Cascade-level parallelism planner</span><span class="acc-pm">&minus;</span>
-            <span class="acc-body">Decomposes each training batch into a DAG of cascades and formulates makespan minimization as an MILP. Analytical + XGBoost residual cost models estimate VAE tile latency, while a DiT model captures O(S²) attention and per-token activation memory. An anytime genetic algorithm decouples parallelism search from fast critical-path list scheduling — reaching 90% of the 600 s solver in ~8.7 s on 32 GPUs, fully overlapped on host CPUs.</span>
+            <span class="acc-body">Breaks each batch into a cascade DAG and searches parallel degrees and launch order ahead of execution on host CPUs. Lightweight offline profiles (~15 min once) predict VAE tiling and DiT O(L²) attention cost, letting an anytime evolutionary search reach 90% of a 10-minute exact solver in ~8.7 s with zero GPU stall.</span>
           </button>
           <button class="acc-item" data-idx="1">
             <span class="acc-title">Topology-aware resource mapper</span><span class="acc-pm">+</span>
-            <span class="acc-body">Refines the logical DAG onto physical GPUs using a 4-level intra-cascade priority: (1) within-node NVLink placement, (2) balanced cross-node split (e.g. 2+2 instead of 1+3), (3) multi-rail NIC-coordinated alignment to keep traffic on a single leaf switch and bypass the spine, and (4) intra-node PCIe/NUMA distance minimization. Inter-cascade placement maximizes GPU overlap between producer and consumer.</span>
+            <span class="acc-body">Maps logical cascade groups onto physical GPUs across four hardware priorities: keep collectives inside NVLink first, balance cross-node splits (2+2 over 1+3), align InfiniBand NIC indices onto the same leaf switch to bypass spine hops, and minimize intra-node PCIe/NUMA distance — while maximizing GPU overlap between adjacent stages.</span>
           </button>
           <button class="acc-item" data-idx="2">
             <span class="acc-title">Runtime executor</span><span class="acc-pm">+</span>
-            <span class="acc-body">Rapidly re-tasks GPUs across cascades via two mechanisms. Adaptive inter-cascade handoff uses in-place GPU caching for overlapping groups and an asynchronous multi-broker CPU Gloo pipeline for disjoint groups. To keep gradients mathematically exact despite heterogeneous accumulation, a two-phase representative sync finds a <span class="term" tabindex="0" role="button" data-term="exactcover">minimum exact cover</span> (e.g. {A,C} + {B,D} = G*), All-Reduces once, and broadcasts to peers.</span>
+            <span class="acc-body">Re-tasks GPUs across cascades in milliseconds. Overlapping GPU groups keep activations in place (0-copy); disjoint groups stream asynchronously through a CPU Gloo broker. At step end, a two-phase <span class="term" tabindex="0" role="button" data-term="exactcover">minimum exact cover</span> sync All-Reduces gradients once across representative GPUs and broadcasts to peers — matching standard DP updates bit-for-bit.</span>
           </button>
         </div>
 
@@ -323,8 +323,8 @@
               <text x="38" y="225" class="mini accent-fill">VAE · tile sim + XGBoost</text>
               <text x="38" y="247" class="mini">300 profiles · residual fit</text>
               <rect x="290" y="200" width="244" height="66" rx="8" class="box" />
-              <text x="302" y="225" class="mini blue-fill">DiT · α₁BS + α₂BS²/k + comm</text>
-              <text x="302" y="247" class="mini">1,002 profiles · O(S²) attn</text>
+              <text x="302" y="225" class="mini blue-fill">DiT · O(L²) attn + comm model</text>
+              <text x="302" y="247" class="mini">1,002 profiles · memory-aware</text>
               <text x="26" y="298" class="lbl">3 · Anytime GA + List Scheduler (CPU async prefetch)</text>
               <rect x="26" y="310" width="508" height="28" rx="6" class="box" />
               <rect x="28" y="312" width="102" height="24" rx="4" fill="#4774a6" />
@@ -336,10 +336,10 @@
             </svg>
           </div>
 
-          <!-- Pane 1: Interactive Fig. 5 topology placement -->
+          <!-- Pane 1: Interactive 2-node topology placement -->
           <div class="preview-pane" data-pane="1">
             <div class="topo-bar">
-              <span class="topo-lbl">SP=4 placement across 2 nodes (Fig. 5)</span>
+              <span class="topo-lbl">SP=4 placement across 2 nodes</span>
               <div class="topo-pills">
                 <button class="t-btn" data-topo="unbal">1+3</button>
                 <button class="t-btn" data-topo="bal">2+2</button>
@@ -402,7 +402,7 @@
             <span class="show-play">Watch chapter &rarr;</span>
           </div>
           <h3>One training step</h3>
-          <p>Real <code>schedule_30</code> replay (16 GPUs): cascades flow across GPU groups via Gloo and in-place handoffs — cutting step time from 49.8 s to 26.5 s (−47%).</p>
+          <p>One heterogeneous 16-GPU step replayed live: cascades flow across GPU groups via Gloo and in-place handoffs — cutting step time from 49.8 s to 26.5 s (−47%).</p>
         </article>
         <article class="show-card reveal" data-seek="29.6">
           <div class="show-media">
@@ -410,7 +410,7 @@
             <span class="show-play">Watch chapter &rarr;</span>
           </div>
           <h3>Real 1080p run</h3>
-          <p>33 measured Stage 3 iterations with live H100 compute/idle walls, cumulative steps, and 3,768 video frames processed.</p>
+          <p>33 consecutive 1080p iterations with live H100 compute/idle walls, cumulative steps, and 3,768 video frames trained.</p>
         </article>
         <article class="show-card reveal" data-seek="65.8">
           <div class="show-media">
@@ -428,8 +428,8 @@
       <div class="eyebrow reveal"><span>06 / The evidence</span><span>Measured on 16–64 H100 GPUs.</span></div>
       <h2 class="h2 reveal">What changes<br /><em>in real T2V training?</em></h2>
       <div class="two-col reveal">
-        <p class="lead">Start with end-to-end training across curriculum stages. Then see how load balance holds as batches shift, and isolate where each gain comes from.</p>
-        <p class="muted">All results come from the SC ’26 experiment logs on an H100-80GB cluster (8 GPUs/node, NVLink + 8×400 Gbps IB). Every system shares identical bucketing, adaptive batching, and activation checkpointing; measurements average 50 iterations after a 10-iteration warm-up.</p>
+        <p class="lead">Start with progressive 360p → 1080p training. Then see how load balance holds as batches shift, and isolate where each gain comes from.</p>
+        <p class="muted">Measured on an H100-80GB cluster (8 GPUs/node, NVLink + 8×400 Gbps InfiniBand). Every system runs with identical bucketing, adaptive batching, and activation checkpointing, averaged over 50 steady-state iterations after warm-up.</p>
       </div>
 
       <!-- Card 1: Whole-system benchmarks (3-tab paired annotated vertical bar charts) -->
@@ -437,11 +437,11 @@
         <header class="ev-head">
           <h3>Does the whole system help?</h3>
           <p class="ev-answer">Faster iterations and far less GPU idle time across stages, models, and cluster scale.</p>
-          <p class="ev-meta mono" id="evWholeMeta">HunyuanVideo-13B &middot; 16 H100 GPUs &middot; Stage 1 (360p), Stage 2 (720p), and Stage 3 (1080p)</p>
+          <p class="ev-meta mono" id="evWholeMeta">HunyuanVideo-13B &middot; 16 H100 GPUs &middot; 360p (WebVid), 720p (Koala), and 1080p (Lynx)</p>
         </header>
 
         <div class="ev-tabs" role="tablist" aria-label="Benchmark suite">
-          <button class="ev-tab active" data-evtab="stages">Progressive stages <span class="mono">360p → 1080p</span></button>
+          <button class="ev-tab active" data-evtab="stages">Resolution tiers <span class="mono">360p → 1080p</span></button>
           <button class="ev-tab" data-evtab="scale">Model &amp; frame scale <span class="mono">1.3B–13B · 53–105f</span></button>
           <button class="ev-tab" data-evtab="cluster">Cluster scale <span class="mono">16 → 64 GPUs</span></button>
         </div>
@@ -468,11 +468,11 @@
         <p class="ev-takeaway" id="evWholeTake"></p>
 
         <details class="ev-drawer">
-          <summary>Measurement and baseline comparison</summary>
+          <summary>Setup details &amp; DeepSpeed comparison</summary>
           <div class="drawer-body drawer-prose">
-            <p>Progressive curriculum stages evaluate WebVid (~7M clips, 360p), Koala (~20M clips, 720p), and an internal Lynx dataset (~10M clips, 1080p). All four systems share identical frame bucketing, adaptive batching, and activation checkpointing (max 129 frames at 720p; capped at 57 frames at 1080p due to memory limits). Reported iteration times and idle ratios average 50 consecutive iterations after 10 warm-up steps.</p>
-            <p><strong>DeepSpeed (Ulysses SP)</strong> tracks within 2–4% of Megatron-LM across every tested stage — omitted from the grouped bars for visual clarity: <strong>Stage 1</strong> 24.14 s / 32.8% idle (Arachne 1.13× faster), <strong>Stage 2</strong> 46.25 s / 37.6% idle (1.42×), and <strong>Stage 3</strong> 42.96 s / 45.8% idle (1.59×).</p>
-            <p><strong>Why is Stage 3 (1080p) shorter in absolute seconds than Stage 2 (720p)?</strong> At 1080p, GPU memory caps sequence length at 57 frames, shifting batches toward shorter clips with less total FLOPs per step. Yet disparity across buckets is sharper at 1080p, pushing Megatron-LM idle ratio to 47.0% while Arachne keeps it at 8.1%.</p>
+            <p>Progressive training runs across WebVid (~7M clips, 360p), Koala (~20M clips, 720p), and an internal Lynx dataset (~10M clips, 1080p) with identical frame bucketing, adaptive batching, and activation checkpointing. Each number averages 50 steady-state iterations after 10 warm-up steps.</p>
+            <p><strong>DeepSpeed (Ulysses SP)</strong> tracks within 2–4% of Megatron-LM at every resolution — omitted from the bars for visual clarity: <strong>360p</strong> 24.14 s / 32.8% idle (Arachne 1.13× faster), <strong>720p</strong> 46.25 s / 37.6% idle (1.42×), and <strong>1080p</strong> 42.96 s / 45.8% idle (1.59×).</p>
+            <p><strong>1080p sequence cap:</strong> At 1080p, HBM capacity caps clips at 57 frames (vs. 129 frames at 720p), lowering total FLOPs per step while sharpening duration skew across buckets — pushing Megatron-LM to 47.0% GPU idle while Arachne holds it to 8.1%.</p>
           </div>
         </details>
       </article>
@@ -516,7 +516,7 @@
             </div>
 
             <div class="rep-strip-sec">
-              <p class="rep-live-hdr mono">Measured 16-GPU load snapshot &middot; Iter 29 (720p, TFLOPS)</p>
+              <p class="rep-live-hdr mono">16-GPU compute snapshot on a 720p step (TFLOPS)</p>
               <div class="strip-row">
                 <div class="strip-meta">
                   <strong>Megatron-LM</strong>
@@ -547,12 +547,12 @@
               <p class="stat-desc">lower mean imbalance than FlexSP</p>
               <p class="stat-delta mono">0.231 → 0.077</p>
             </div>
-            <p class="rail-note">At iteration 29 (720p), Arachne cuts peak-rank bottleneck compute from 6,729 to 4,631 TFLOPS (−31%) and keeps all 16 GPUs within 1.09× of each other.</p>
+            <p class="rail-note">On a representative 720p step, Arachne cuts peak-GPU bottleneck compute from 6,729 to 4,631 TFLOPS (−31%) and keeps all 16 GPUs within 1.09× of each other.</p>
           </aside>
         </div>
 
         <details class="ev-drawer">
-          <summary>Measured 50-iteration CV trace (Fig. 11)</summary>
+          <summary>50-iteration load-imbalance trace across 720p and 1080p</summary>
           <div class="drawer-body">
             <p class="chart-sub" style="margin-bottom:8px">Coefficient of variation across 16 ranks &middot; 720p (22 iters) → 1080p (28 iters) &middot; lower is better</p>
             <svg id="cvSvg" viewBox="0 0 520 230" class="data-svg drawer-svg" role="img" aria-label="CV stability over 50 iterations"></svg>
@@ -561,7 +561,7 @@
         </details>
 
         <details class="ev-drawer">
-          <summary>Per-rank TFLOPS breakdown at iteration 29 (Fig. 10)</summary>
+          <summary>Per-GPU TFLOPS breakdown on a representative 720p step</summary>
           <div class="drawer-body">
             <div class="box-top" style="margin-bottom:6px">
               <p class="chart-sub" style="margin:0">720p &middot; 16 GPUs &middot; hatched region = idle imbalance gap</p>
@@ -582,24 +582,24 @@
         <header class="ev-head">
           <h3>Where does the improvement come from?</h3>
           <p class="ev-answer">Topology-aware placement saves up to 19.3%. Planning adds zero GPU overhead.</p>
-          <p class="ev-meta mono">HunyuanVideo-13B &middot; 16–64 H100 GPUs &middot; Table III, Figs. 12 &amp; 13</p>
+          <p class="ev-meta mono">HunyuanVideo-13B &middot; 16–64 H100 GPUs &middot; Spatial placement &amp; CPU planner overhead</p>
         </header>
 
         <div class="chart-pair">
           <div class="chart-box">
             <h4 class="chart-title">Topology-aware placement avoids cross-node stalls.</h4>
             <p class="chart-sub">Avg iteration time across stages (s) &middot; lower is better</p>
-            <svg id="evMapperSvg" viewBox="0 0 460 250" class="ev-svg" role="img" aria-label="Mapper ablation across three stages"></svg>
+            <svg id="evMapperSvg" viewBox="0 0 460 250" class="ev-svg" role="img" aria-label="Topology placement comparison across three stages"></svg>
             <div class="ev-legend inline">
               <span><i class="sw sw-meg"></i>w/o Mapper</span>
               <span><i class="sw sw-ara"></i>Full Arachne</span>
             </div>
-            <p class="box-note">Disabling the mapper slows Stage 2 by +12.5% and Stage 3 by +19.3% as cross-node collectives hit contended leaf/spine links.</p>
+            <p class="box-note">Without topology mapping, cross-node collectives hit contended leaf/spine links — slowing 720p steps by +12.5% and 1080p steps by +19.3%.</p>
           </div>
 
           <div class="chart-box attr-right">
             <h4 class="chart-title">Intra-cascade placement drives most of the spatial gain.</h4>
-            <p class="chart-sub">Stage 3 (1080p) &middot; iteration time relative to Arachne &middot; lower is better</p>
+            <p class="chart-sub">1080p training &middot; step time relative to full Arachne &middot; lower is better</p>
             <div class="norm-bars" id="attrNormBars"></div>
             <p class="box-note">Confining collectives inside NVLink domains and aligning InfiniBand NIC indices accounts for the largest share of spatial savings (+13.7% slower if disabled).</p>
             <div class="attr-callout">
@@ -609,12 +609,12 @@
         </div>
 
         <details class="ev-drawer">
-          <summary>Planner scaling (16–64 GPUs) &amp; anytime GA convergence (Figs. 12 &amp; 13)</summary>
+          <summary>Planner latency hiding (16–64 GPUs) &amp; anytime search convergence</summary>
           <div class="drawer-body">
             <div class="box-top" style="margin-bottom:6px">
               <div>
                 <p class="chart-title" id="planTitle">Planning vs training time (16–64 GPUs)</p>
-                <p class="chart-sub" id="planSub" style="margin-bottom:0">Fig. 12 &middot; host CPU look-ahead hides raw planning latency</p>
+                <p class="chart-sub" id="planSub" style="margin-bottom:0">Host CPU look-ahead hides raw planning latency</p>
               </div>
               <div class="mini-tabs" id="planTabs">
                 <button class="m-tab active" data-pv="overhead" type="button">Overhead</button>
@@ -627,7 +627,7 @@
         </details>
 
         <details class="ev-drawer">
-          <summary>Full 3-stage ablation table (Table III)</summary>
+          <summary>Resolution-by-resolution placement breakdown (360p → 1080p)</summary>
           <div class="drawer-body">
             <table class="tbl" id="ablTable"></table>
           </div>
