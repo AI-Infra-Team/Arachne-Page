@@ -389,6 +389,50 @@
           </div>
         </div>
       </div>
+
+      <!-- Interactive Async Inter-Cascade Dataflow Animation -->
+      <div class="demo-card af-card reveal" id="asyncFlowDemo">
+        <div class="af-head">
+          <div>
+            <p class="mono-label accent">Interactive Replay · Simulated across 1,513 Arachne Schedules (7,206 Handoffs)</p>
+            <h3 class="demo-title" id="afTitle">Case 3 · Disjoint · Publish Early + Consumer-Broker Zero-IPC Shortcut</h3>
+            <p class="demo-sub" id="afSub">Multi-threaded CPU Broker + Gloo protocol keeps inter-cascade transfers completely isolated from GPU compute and NCCL collectives.</p>
+            <div class="af-meta-row mono">
+              <span>Trace: <strong id="afYaml" style="color:var(--fg)">hunyuan/720p/129/32/genetic/schedule_0.yaml</strong></span>
+              <span>&middot;</span>
+              <span id="afShare">467 / 1,501 disjoint (31.1%)</span>
+            </div>
+          </div>
+          <span class="af-pill mono tone-green" id="afBadge">0 ms Wait · 8× Parallel H2D</span>
+        </div>
+
+        <div class="af-tabs" id="afTabs" role="tablist" aria-label="Async data handoff execution cases"></div>
+
+        <div class="af-controls">
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="afPrevBtn">&larr; Prev Case</button>
+            <button type="button" class="btn-sm primary" id="afPlayBtn">Pause</button>
+            <button type="button" class="btn-sm" id="afReplayBtn">Replay</button>
+            <button type="button" class="btn-sm" id="afNextBtn">Next Case &rarr;</button>
+          </div>
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="afAutoBtn" aria-pressed="false">Auto-Tour: Off</button>
+          </div>
+        </div>
+
+        <div class="af-stage-wrap">
+          <svg id="afSvg" viewBox="0 0 960 410" role="img" aria-label="Animated multi-thread async inter-cascade data handoff diagram"></svg>
+        </div>
+
+        <div class="af-phase-bar" id="afPhase">1 · Producer Main Thread finishes VAE and hands off asynchronously.</div>
+
+        <div class="af-summary-strip">
+          <div class="af-stat"><b>0.0%</b><span>Third-node double hops (Multi-Broker vs 11.5% Single)</span></div>
+          <div class="af-stat"><b>58.4%</b><span>Consumer==Broker 0-IPC shortcuts (vs 30.9% Single)</span></div>
+          <div class="af-stat"><b>68.5%</b><span>Disjoint edges using K× Parallel PCIe ShM H2D</span></div>
+          <div class="af-stat"><b>0 Deadlocks</b><span>Across all 3,531 YAML plans (*% of 1,501 disjoint)</span></div>
+        </div>
+      </div>
     </section>
 
     <!-- ============================== video chapter showcase -->
@@ -680,5 +724,6 @@
 
   <script src="data.js"></script>
   <script src="main.js"></script>
+  <script src="async-flow.js"></script>
 </body>
 </html>
