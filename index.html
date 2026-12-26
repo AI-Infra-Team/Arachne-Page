@@ -433,6 +433,50 @@
           <div class="af-stat"><b>0 Deadlocks</b><span>Across all 3,531 YAML plans (*% of 1,501 disjoint)</span></div>
         </div>
       </div>
+
+      <!-- Interactive Heterogeneous Gradient Synchronization Animation -->
+      <div class="demo-card af-card reveal" id="gradSyncDemo">
+        <div class="af-head">
+          <div>
+            <p class="mono-label accent">Interactive Replay · Analyzed across 1,513 Arachne Schedules (Real Rank × Sample Matrices)</p>
+            <h3 class="demo-title" id="gsTitle">Case 1 · Composite Hetero Ranks → 2-Rep Exact Cover &amp; 100% Subgroup Reuse</h3>
+            <p class="demo-sub" id="gsSub">Bitmask minimum exact cover selects minimal representative GPUs (≤1 new NCCL group/step) and pipelines AllReduce + zero-create Broadcast at bucket granularity.</p>
+            <div class="af-meta-row mono">
+              <span>Trace: <strong id="gsYaml" style="color:var(--fg)">hunyuan/720p/105/genetic/schedule_0.yaml</strong></span>
+              <span>&middot;</span>
+              <span id="gsShare">960 / 1,513 schedules (63.5%)</span>
+            </div>
+          </div>
+          <span class="af-pill mono tone-green" id="gsBadge">|R*|=2 · 1 New Group · 0 Bcast Creates</span>
+        </div>
+
+        <div class="af-tabs gs-tabs-5" id="gsTabs" role="tablist" aria-label="Heterogeneous gradient synchronization cases"></div>
+
+        <div class="af-controls">
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="gsPrevBtn">&larr; Prev Case</button>
+            <button type="button" class="btn-sm primary" id="gsPlayBtn">Pause</button>
+            <button type="button" class="btn-sm" id="gsReplayBtn">Replay</button>
+            <button type="button" class="btn-sm" id="gsNextBtn">Next Case &rarr;</button>
+          </div>
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="gsAutoBtn" aria-pressed="false">Auto-Tour: Off</button>
+          </div>
+        </div>
+
+        <div class="af-stage-wrap">
+          <svg id="gsSvg" viewBox="0 0 960 374" role="img" aria-label="Animated heterogeneous gradient accumulation and two-phase synchronization diagram"></svg>
+        </div>
+
+        <div class="af-phase-bar" id="gsPhase">1 · Naive Global AllReduce double-counts overlapping sample gradients.</div>
+
+        <div class="af-summary-strip">
+          <div class="af-stat"><b>78.5%</b><span>Schedules where naive AllReduce is mathematically wrong</span></div>
+          <div class="af-stat"><b>&le; 1 Group</b><span>New NCCL group created per step (100% of 1,513 plans)</span></div>
+          <div class="af-stat"><b>89.2%</b><span>Plans reusing existing subgroups for all Phase-2 Bcasts</span></div>
+          <div class="af-stat"><b>2–4 Reps</b><span>Typical |R*| (89.3% of plans; 1.6% skip AllReduce!)</span></div>
+        </div>
+      </div>
     </section>
 
     <!-- ============================== video chapter showcase -->
@@ -725,5 +769,6 @@
   <script src="data.js"></script>
   <script src="main.js"></script>
   <script src="async-flow.js"></script>
+  <script src="grad-sync.js"></script>
 </body>
 </html>

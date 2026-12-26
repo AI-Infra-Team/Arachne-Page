@@ -315,6 +315,9 @@ em { font-style: normal; color: var(--accent); }
 .af-pill.tone-navy { background: #eff6ff; border-color: #bfdbfe; color: #1e3a5f; }
 
 .af-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.af-tabs.gs-tabs-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.gs-chip-txt { font: 600 10px var(--mono); }
+#gsSvg { width: 100%; min-width: 720px; height: auto; display: block; }
 .af-tab {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
   padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line);
