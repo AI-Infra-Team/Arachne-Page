@@ -180,13 +180,15 @@
           activeUpi: {},
           activeLeaves: { L0: 'hot', L1: 'warn', L2: 'warn', L3: 'warn' },
           activeSpines: { SP0: 'hot', SP1: 'warn' },
-          nvlinkActive: [false, false],
+          nvlinkActive: [false, true],
           ibPaths: [
             { pts: [P.G0_TOP, [P.G0[0], 271], [P.S0N0[0], 271], P.S0N0_TOP, P.L0, P.SP0, P.L1, P.S1N1_TOP, [P.S1N1[0], 271], [P.G10[0], 271], P.G10_TOP], col: '#dc2626', w: 3.0, orbs: 3, speed: 0.78 },
             { pts: [P.G0_TOP, [P.G0[0], 271], [P.S0N0[0], 271], P.S0N0_TOP, P.L0, P.SP0, P.L2, P.S1N2_TOP, [P.S1N2[0], 271], [P.G12[0], 271], P.G12_TOP], col: '#ef4444', w: 2.6, orbs: 2, speed: 0.72 },
             { pts: [P.G0_TOP, [P.G0[0], 271], [P.S0N0[0], 271], P.S0N0_TOP, P.L0, P.SP1, P.L3, P.S1N3_TOP, [P.S1N3[0], 271], [P.G14[0], 271], P.G14_TOP], col: '#f97316', w: 2.4, orbs: 2, speed: 0.68 }
           ],
-          intraPaths: [],
+          intraPaths: [
+            { pts: [P.G10_BOT, P.G10_NV, P.G14_NV, P.G14_BOT], col: '#64748b', w: 1.8, orbs: 1, speed: 1.15 }
+          ],
           callouts: [
             { x: 145, y: 162, txt: '🔥 3× Traffic Funnel on PCIe / NIC 0 / Leaf 0!', bg: '#fef2f2', stroke: '#dc2626', fg: '#991b1b' },
             { x: 242, y: 84,  txt: '🔥 Uplink Hotspot', bg: '#fef2f2', stroke: '#dc2626', fg: '#991b1b' }
@@ -360,7 +362,7 @@
             activeUpi: { 0: 'warn', 1: 'hot' },
             activeLeaves: { L0: 'ok' },
             activeSpines: {},
-            nvlinkActive: [false, false],
+            nvlinkActive: [true, true],
             ibPaths: [
               // Core Leaf 0 direct highway between Rail A (S0N0) and Rail A (S1N0)
               { pts: [P.G0_TOP, [P.G0[0], 271], [P.S0N0[0], 271], P.S0N0_TOP, P.L0, P.S1N0_TOP, [P.S1N0[0], 271], [P.G8[0], 271], P.G8_TOP], col: '#0d9488', w: 2.6, orbs: 2, speed: 1.2 },
@@ -369,7 +371,10 @@
               // Server 1 Cross-NUMA path: G4/5 (Rail C, CPU 1) -> UPI (d=2) -> CPU 0 -> Core NIC 0
               { pts: [P.G4_TOP, [P.G4[0], 271], P.S0UPI_R, P.S0UPI_L, [P.S0N0[0], 271], P.S0N0_TOP], col: '#d97706', w: 2.4, orbs: 2, speed: 0.85 }
             ],
-            intraPaths: [],
+            intraPaths: [
+              { pts: [P.G0_BOT, P.G0_NV, P.G5_NV, P.G5_BOT], col: '#64748b', w: 1.8, orbs: 1, speed: 1.2 },
+              { pts: [P.G8_BOT, P.G8_NV, P.G15_NV, P.G15_BOT], col: '#64748b', w: 1.8, orbs: 1, speed: 1.2 }
+            ],
             callouts: [
               { x: 717, y: 249, txt: '✗ Rail D (NUMA 1) → UPI (d=2) → Core Rail A (NUMA 0)', bg: '#fef2f2', stroke: '#dc2626', fg: '#991b1b' },
               { x: 243, y: 249, txt: 'S1: Rail C → A (d=2)', bg: '#fffbeb', stroke: '#d97706', fg: '#92400e' }
@@ -404,14 +409,17 @@
           activeUpi: { 0: 'warn' },
           activeLeaves: { L0: 'ok' },
           activeSpines: {},
-          nvlinkActive: [false, false],
+          nvlinkActive: [true, true],
           ibPaths: [
             { pts: [P.G0_TOP, [P.G0[0], 271], [P.S0N0[0], 271], P.S0N0_TOP, P.L0, P.S1N0_TOP, [P.S1N0[0], 271], [P.G8[0], 271], P.G8_TOP], col: '#16a34a', w: 2.8, orbs: 2, speed: 1.3 },
             // Server 2 Intra-NUMA path: G10/11 (Rail B, CPU 0) -> CPU 0 PCIe Switch (d=1, NO UPI!) -> Core NIC 0 (Rail A) -> Leaf 0!
             { pts: [P.G10_TOP, [P.G10[0], 271], [P.S1N0[0], 271], P.S1N0_TOP, P.L0], col: '#16a34a', w: 3.0, orbs: 3, speed: 1.35 },
             { pts: [P.G4_TOP, [P.G4[0], 271], P.S0UPI_R, P.S0UPI_L, [P.S0N0[0], 271], P.S0N0_TOP], col: '#d97706', w: 2.2, orbs: 2, speed: 0.88 }
           ],
-          intraPaths: [],
+          intraPaths: [
+            { pts: [P.G0_BOT, P.G0_NV, P.G5_NV, P.G5_BOT], col: '#64748b', w: 1.8, orbs: 1, speed: 1.2 },
+            { pts: [P.G8_BOT, P.G8_NV, P.G11_NV, P.G11_BOT], col: '#0d9488', w: 2.0, orbs: 2, speed: 1.3 }
+          ],
           callouts: [
             { x: 632, y: 249, txt: '★ Same CPU 0 / NUMA 0 (Rail B → A, d=1 · 0 UPI!)', bg: '#ecfdf5', stroke: '#16a34a', fg: '#166534' },
             { x: 243, y: 249, txt: 'S1: Rail C → A (d=2)', bg: '#fffbeb', stroke: '#d97706', fg: '#92400e' }
