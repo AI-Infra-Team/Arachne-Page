@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <!-- ============================== topbar -->
@@ -40,16 +40,31 @@
     </div>
   </header>
 
-  <!-- ============================== sticky right TOC -->
+  <!-- ============================== sticky right quick-jump TOC -->
   <aside class="toc" aria-label="On this page">
-    <p class="toc-label mono">On this page</p>
+    <p class="toc-label mono">Quick Jump</p>
     <ol>
       <li><a href="#top" data-toc="top" class="active"><span>01</span>Demo</a></li>
       <li><a href="#challenge" data-toc="challenge"><span>02</span>Challenge</a></li>
       <li><a href="#orchestration" data-toc="orchestration"><span>03</span>Orchestration</a></li>
-      <li><a href="#mechanisms" data-toc="mechanisms"><span>04</span>Mechanisms</a></li>
+      <li>
+        <a href="#mechanisms" data-toc="mechanisms"><span>04</span>Mechanisms</a>
+        <ul class="toc-sub">
+          <li><a href="#mechOverview" data-subtoc="mechOverview">3-Pillar Overview</a></li>
+          <li><a href="#mechWorkbench" data-subtoc="dd-topo" data-dd="topo">5-Tier Topology</a></li>
+          <li><a href="#mechWorkbench" data-subtoc="dd-async" data-dd="async">Async Gloo Flow</a></li>
+          <li><a href="#mechWorkbench" data-subtoc="dd-grad" data-dd="grad">Exact-Cover Sync</a></li>
+        </ul>
+      </li>
       <li><a href="#showcase" data-toc="showcase"><span>05</span>In motion</a></li>
-      <li><a href="#results" data-toc="results"><span>06</span>Evidence</a></li>
+      <li>
+        <a href="#results" data-toc="results"><span>06</span>Evidence</a>
+        <ul class="toc-sub">
+          <li><a href="#evWhole" data-subtoc="evWhole">System Speedup</a></li>
+          <li><a href="#evBalance" data-subtoc="evBalance">50-Iter Balance</a></li>
+          <li><a href="#evAttr" data-subtoc="evAttr">Gain Attribution</a></li>
+        </ul>
+      </li>
       <li><a href="#research" data-toc="research"><span>07</span>Research</a></li>
     </ol>
   </aside>
@@ -74,7 +89,7 @@
               <span class="rec"><i class="rec-dot"></i>EXPERIMENT REPLAY</span>
               <span>WEBVID · KOALA · LYNX</span>
             </div>
-            <video id="heroVideo" src="media/arachne-comparison.mp4" poster="media/arachne-comparison-poster.jpg?v=setup2" controls playsinline preload="metadata"></video>
+            <video id="heroVideo" src="media/arachne-comparison.mp4?v=flow2" poster="media/arachne-comparison-poster.jpg?v=flow2" controls playsinline preload="metadata"></video>
             <figcaption class="media-chrome bot mono">
               <span>Megatron-LM · DeepSpeed · FlexSP</span>
               <span class="arrow">→</span>
@@ -286,7 +301,7 @@
       <div class="eyebrow reveal"><span>04 / System mechanisms</span><span>Spatial + temporal + runtime.</span></div>
       <h2 class="h2 reveal">Three components behind the <em>speedup</em>.</h2>
 
-      <div class="accordion-split reveal">
+      <div class="accordion-split reveal" id="mechOverview">
         <div class="accordion" id="mechAcc">
           <button class="acc-item open" data-idx="0">
             <span class="acc-title">Cascade-level parallelism planner</span><span class="acc-pm">&minus;</span>
@@ -344,6 +359,7 @@
                 <button class="t-btn" data-topo="unbal">1+3</button>
                 <button class="t-btn" data-topo="bal">2+2</button>
                 <button class="t-btn active" data-topo="nic">NIC-coord.</button>
+                <button class="t-btn" id="topoJumpBtn" type="button" title="Jump to full 5-tier Switch + NUMA + CPU interactive animation">5-Tier Live ↓</button>
               </div>
             </div>
             <svg viewBox="0 0 560 306" id="topoSvg" class="mech-svg" aria-label="Network topology-aware GPU placement"></svg>
@@ -389,6 +405,168 @@
           </div>
         </div>
       </div>
+
+      <!-- Compact Deep-Dive Mechanism Workbench (prevents vertical page bloat) -->
+      <div class="dd-workbench reveal" id="mechWorkbench">
+        <div class="dd-bar">
+          <div class="dd-tabs" role="tablist" aria-label="Mechanism deep-dive interactive visualizers">
+            <button type="button" class="dd-btn active" role="tab" aria-selected="true" data-dd-btn="topo">
+              <span class="dd-num mono">01 · MAPPER</span>
+              <span class="dd-name">5-Tier Switch &amp; NUMA Topology</span>
+              <span class="dd-meta mono">Spine → Leaf → NUMA/CPU → GPU</span>
+            </button>
+            <button type="button" class="dd-btn" role="tab" aria-selected="false" data-dd-btn="async">
+              <span class="dd-num mono">02 · HANDOFF</span>
+              <span class="dd-name">Async Multi-Broker &amp; Gloo Flow</span>
+              <span class="dd-meta mono">6-Thread Bypass · 8× PCIe H2D</span>
+            </button>
+            <button type="button" class="dd-btn" role="tab" aria-selected="false" data-dd-btn="grad">
+              <span class="dd-num mono">03 · GRAD SYNC</span>
+              <span class="dd-name">Exact-Cover Gradient Sync</span>
+              <span class="dd-meta mono">2-Phase Bitmask · ≤1 New Group</span>
+            </button>
+          </div>
+          <button type="button" class="btn-sm dd-all-btn mono" id="ddExpandAll" aria-pressed="false">Show All (3)</button>
+        </div>
+
+      <!-- Interactive 5-Tier Hardware Topology-Aware Resource Mapper Animation -->
+      <div class="demo-card af-card dd-panel dd-open" id="topoMapperDemo" data-dd-panel="topo">
+        <div class="af-head">
+          <div>
+            <p class="mono-label accent">Interactive Hardware Hierarchy · Spine &rarr; Multi-Rail Leaf &rarr; NUMA / CPU Socket &rarr; PCIe Gen5 &rarr; GPU / NVSwitch</p>
+            <h3 class="demo-title" id="tmTitle">Priority 4 · Intra-Server CPU Socket / NUMA Tie-Breaker When NIC Overlap Ties</h3>
+            <p class="demo-sub" id="tmSub">Four-level intra-cascade mapper + inter-cascade affinity co-design across Multi-Rail Fat-Tree switches and dual-socket NUMA servers.</p>
+            <div class="af-meta-row mono">
+              <span>Source: <strong id="tmYaml" style="color:var(--fg)">TopologyModel.calculate_numa_distance (L132–177)</strong></span>
+              <span>&middot;</span>
+              <span id="tmShare">Priority 4 Tie-Breaker · Same overlap=0.50 (P_intra=1.101×) → NUMA_Dist 4 vs 3</span>
+            </div>
+          </div>
+          <span class="af-pill mono tone-indigo" id="tmBadge">Tied overlap=0.50 → (1.101×, Dist=3) Wins!</span>
+        </div>
+
+        <div class="af-tabs" id="tmTabs" role="tablist" aria-label="Hierarchical topology placement priorities"></div>
+
+        <div class="af-controls">
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="tmPrevBtn">&larr; Prev Level</button>
+            <button type="button" class="btn-sm primary" id="tmPlayBtn">Pause</button>
+            <button type="button" class="btn-sm" id="tmReplayBtn">Replay</button>
+            <button type="button" class="btn-sm" id="tmNextBtn">Next Level &rarr;</button>
+          </div>
+          <div class="tm-wire-legend mono">
+            <span><i class="tm-wl pcie"></i>PCIe Gen5</span>
+            <span><i class="tm-wl ib"></i>NDR 400G IB</span>
+            <span><i class="tm-wl upi"></i>Cross-NUMA UPI</span>
+            <span><i class="tm-wl nv"></i>NVSwitch 900G</span>
+          </div>
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="tmAutoBtn" aria-pressed="false">Auto-Tour: Off</button>
+          </div>
+        </div>
+
+        <div class="af-stage-wrap">
+          <svg id="tmSvg" viewBox="0 0 960 478" role="img" aria-label="Animated 5-tier Spine, Leaf, NUMA, CPU Socket, PCIe, and GPU NVSwitch topology diagram"></svg>
+        </div>
+
+        <div class="af-phase-bar" id="tmPhase">1 · Mapper evaluates 5-tier hardware hierarchy across Spine, Leaf, NUMA/CPU sockets, PCIe Gen5, and NVSwitch.</div>
+
+        <div class="af-summary-strip">
+          <div class="af-stat"><b>67.2%</b><span>Cascades confined inside 1 node (P1 · NVSwitch 900 GB/s)</span></div>
+          <div class="af-stat"><b>1.048× vs 1.211×</b><span>Leaf-aligned (P3) vs Spine-detour cross-node penalty</span></div>
+          <div class="af-stat"><b>d=1 vs d=2</b><span>Intra-NUMA vs Cross-Socket UPI tie-break (4-bit bitmask)</span></div>
+          <div class="af-stat"><b>−19.3%</b><span>1080p iteration time saved by Topology-Aware Mapper</span></div>
+        </div>
+      </div>
+
+      <!-- Interactive Async Inter-Cascade Dataflow Animation -->
+      <div class="demo-card af-card dd-panel" id="asyncFlowDemo" data-dd-panel="async">
+        <div class="af-head">
+          <div>
+            <p class="mono-label accent">Interactive Replay · Simulated across 1,513 Arachne Schedules (7,206 Handoffs)</p>
+            <h3 class="demo-title" id="afTitle">Case 3 · Disjoint · Publish Early + Consumer-Broker Zero-IPC Shortcut</h3>
+            <p class="demo-sub" id="afSub">Multi-threaded CPU Broker + Gloo protocol keeps inter-cascade transfers completely isolated from GPU compute and NCCL collectives.</p>
+            <div class="af-meta-row mono">
+              <span>Trace: <strong id="afYaml" style="color:var(--fg)">hunyuan/720p/129/32/genetic/schedule_0.yaml</strong></span>
+              <span>&middot;</span>
+              <span id="afShare">467 / 1,501 disjoint (31.1%)</span>
+            </div>
+          </div>
+          <span class="af-pill mono tone-green" id="afBadge">0 ms Wait · 8× Parallel H2D</span>
+        </div>
+
+        <div class="af-tabs" id="afTabs" role="tablist" aria-label="Async data handoff execution cases"></div>
+
+        <div class="af-controls">
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="afPrevBtn">&larr; Prev Case</button>
+            <button type="button" class="btn-sm primary" id="afPlayBtn">Pause</button>
+            <button type="button" class="btn-sm" id="afReplayBtn">Replay</button>
+            <button type="button" class="btn-sm" id="afNextBtn">Next Case &rarr;</button>
+          </div>
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="afAutoBtn" aria-pressed="false">Auto-Tour: Off</button>
+          </div>
+        </div>
+
+        <div class="af-stage-wrap">
+          <svg id="afSvg" viewBox="0 0 960 410" role="img" aria-label="Animated multi-thread async inter-cascade data handoff diagram"></svg>
+        </div>
+
+        <div class="af-phase-bar" id="afPhase">1 · Producer Main Thread finishes VAE and hands off asynchronously.</div>
+
+        <div class="af-summary-strip">
+          <div class="af-stat"><b>0.0%</b><span>Third-node double hops (Multi-Broker vs 11.5% Single)</span></div>
+          <div class="af-stat"><b>58.4%</b><span>Consumer==Broker 0-IPC shortcuts (vs 30.9% Single)</span></div>
+          <div class="af-stat"><b>68.5%</b><span>Disjoint edges using K× Parallel PCIe ShM H2D</span></div>
+          <div class="af-stat"><b>0 Deadlocks</b><span>Across all 3,531 YAML plans (*% of 1,501 disjoint)</span></div>
+        </div>
+      </div>
+
+      <!-- Interactive Heterogeneous Gradient Synchronization Animation -->
+      <div class="demo-card af-card dd-panel" id="gradSyncDemo" data-dd-panel="grad">
+        <div class="af-head">
+          <div>
+            <p class="mono-label accent">Interactive Replay · Analyzed across 1,513 Arachne Schedules (Real Rank × Sample Matrices)</p>
+            <h3 class="demo-title" id="gsTitle">Case 1 · Composite Hetero Ranks → 2-Rep Exact Cover &amp; 100% Subgroup Reuse</h3>
+            <p class="demo-sub" id="gsSub">Bitmask minimum exact cover selects minimal representative GPUs (≤1 new NCCL group/step) and pipelines AllReduce + zero-create Broadcast at bucket granularity.</p>
+            <div class="af-meta-row mono">
+              <span>Trace: <strong id="gsYaml" style="color:var(--fg)">hunyuan/720p/105/genetic/schedule_0.yaml</strong></span>
+              <span>&middot;</span>
+              <span id="gsShare">960 / 1,513 schedules (63.5%)</span>
+            </div>
+          </div>
+          <span class="af-pill mono tone-green" id="gsBadge">|R*|=2 · 1 New Group · 0 Bcast Creates</span>
+        </div>
+
+        <div class="af-tabs gs-tabs-5" id="gsTabs" role="tablist" aria-label="Heterogeneous gradient synchronization cases"></div>
+
+        <div class="af-controls">
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="gsPrevBtn">&larr; Prev Case</button>
+            <button type="button" class="btn-sm primary" id="gsPlayBtn">Pause</button>
+            <button type="button" class="btn-sm" id="gsReplayBtn">Replay</button>
+            <button type="button" class="btn-sm" id="gsNextBtn">Next Case &rarr;</button>
+          </div>
+          <div class="af-btn-grp">
+            <button type="button" class="btn-sm" id="gsAutoBtn" aria-pressed="false">Auto-Tour: Off</button>
+          </div>
+        </div>
+
+        <div class="af-stage-wrap">
+          <svg id="gsSvg" viewBox="0 0 960 374" role="img" aria-label="Animated heterogeneous gradient accumulation and two-phase synchronization diagram"></svg>
+        </div>
+
+        <div class="af-phase-bar" id="gsPhase">1 · Naive Global AllReduce double-counts overlapping sample gradients.</div>
+
+        <div class="af-summary-strip">
+          <div class="af-stat"><b>78.5%</b><span>Schedules where naive AllReduce is mathematically wrong</span></div>
+          <div class="af-stat"><b>&le; 1 Group</b><span>New NCCL group created per step (100% of 1,513 plans)</span></div>
+          <div class="af-stat"><b>89.2%</b><span>Plans reusing existing subgroups for all Phase-2 Bcasts</span></div>
+          <div class="af-stat"><b>2–4 Reps</b><span>Typical |R*| (89.3% of plans; 1.6% skip AllReduce!)</span></div>
+        </div>
+      </div>
+      </div>
     </section>
 
     <!-- ============================== video chapter showcase -->
@@ -398,11 +576,11 @@
       <div class="showcase">
         <article class="show-card reveal" data-seek="11.6">
           <div class="show-media">
-            <video src="media/clip-step.mp4" poster="media/clip-step.jpg" autoplay muted loop playsinline></video>
+            <video src="media/clip-step.mp4?v=flow2" poster="media/clip-step.jpg?v=flow2" autoplay muted loop playsinline></video>
             <span class="show-play">Watch chapter &rarr;</span>
           </div>
           <h3>One training step</h3>
-          <p>One heterogeneous 16-GPU step replayed live: cascades flow across GPU groups via Gloo and in-place handoffs — cutting step time from 49.8 s to 26.5 s (−47%).</p>
+          <p>Three real YAML/CSV schedules (16, 32, and 64 H100 GPUs) replayed live: cascades expand, shrink, and migrate across GPUs via Gloo and in-place handoffs — cutting GPU idle to 3.7%–8.5% (vs. 27.5%–32.0% under Megatron-LM).</p>
         </article>
         <article class="show-card reveal" data-seek="29.6">
           <div class="show-media">
@@ -678,7 +856,10 @@
     </div>
   </footer>
 
-  <script src="data.js"></script>
-  <script src="main.js"></script>
+  <script src="data.js?v=3"></script>
+  <script src="main.js?v=3"></script>
+  <script src="topo-mapper.js?v=4"></script>
+  <script src="async-flow.js?v=3"></script>
+  <script src="grad-sync.js?v=3"></script>
 </body>
 </html>

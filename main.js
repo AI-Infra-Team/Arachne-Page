@@ -29,16 +29,95 @@
   }), { threshold: 0.1 });
   $$('.reveal').forEach((n) => (SHOT ? n.classList.add('in') : revealIO.observe(n)));
 
-  // Sticky right-hand TOC scroll tracking
-  const tocLinks = $$('.toc a');
-  if (tocLinks.length) {
+  // ------------------------------------------------------------ Deep-Dive Mechanism Workbench & Sticky Right Quick-Jump TOC
+  const ddBtns = $$('[data-dd-btn]');
+  const ddPanels = $$('[data-dd-panel]');
+  const ddAllBtn = $('#ddExpandAll');
+  const tocTopLinks = $$('.toc a[data-toc]');
+  const tocSubLinks = $$('.toc-sub a[data-subtoc]');
+  let curDeepDive = 'topo';
+  let ddShowAll = false;
+
+  function syncTocSub(subId) {
+    tocSubLinks.forEach((a) => a.classList.toggle('sub-active', a.dataset.subtoc === subId));
+  }
+
+  function selectDeepDive(key, scroll = false) {
+    curDeepDive = key;
+    if (ddShowAll) {
+      ddShowAll = false;
+      if (ddAllBtn) {
+        ddAllBtn.setAttribute('aria-pressed', 'false');
+        ddAllBtn.textContent = 'Show All (3)';
+      }
+    }
+    ddBtns.forEach((b) => {
+      const act = b.dataset.ddBtn === key;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-selected', String(act));
+    });
+    ddPanels.forEach((p) => {
+      const open = p.dataset.ddPanel === key;
+      p.classList.toggle('dd-open', open);
+      if (open) p.classList.add('in');
+    });
+    syncTocSub('dd-' + key);
+    if (scroll) {
+      const wb = $('#mechWorkbench');
+      if (wb) wb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  ddBtns.forEach((b) => b.addEventListener('click', () => selectDeepDive(b.dataset.ddBtn, false)));
+  if (ddAllBtn) {
+    ddAllBtn.addEventListener('click', () => {
+      ddShowAll = !ddShowAll;
+      ddAllBtn.setAttribute('aria-pressed', String(ddShowAll));
+      ddAllBtn.textContent = ddShowAll ? 'Compact View' : 'Show All (3)';
+      ddPanels.forEach((p) => {
+        const open = ddShowAll || p.dataset.ddPanel === curDeepDive;
+        p.classList.toggle('dd-open', open);
+        if (open) p.classList.add('in');
+      });
+      ddBtns.forEach((b) => b.classList.toggle('active', ddShowAll || b.dataset.ddBtn === curDeepDive));
+    });
+  }
+
+  // Right-rail quick-jump clicks for deep-dive items
+  $$('.toc a[data-dd]').forEach((a) => a.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    selectDeepDive(a.dataset.dd, true);
+  }));
+
+  const topoJump = $('#topoJumpBtn');
+  if (topoJump) {
+    topoJump.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      selectDeepDive('topo', true);
+    });
+  }
+
+  if (tocTopLinks.length) {
     const tocIO = new IntersectionObserver((es) => es.forEach((e) => {
       if (e.isIntersecting) {
         const id = e.target.dataset.section;
-        tocLinks.forEach((a) => a.classList.toggle('active', a.dataset.toc === id));
+        tocTopLinks.forEach((a) => a.classList.toggle('active', a.dataset.toc === id));
       }
-    }), { rootMargin: '-32% 0px -60% 0px' });
+    }), { rootMargin: '-28% 0px -62% 0px' });
     $$('[data-section]').forEach((s) => tocIO.observe(s));
+  }
+
+  if (tocSubLinks.length) {
+    const subTargets = ['mechOverview', 'mechWorkbench', 'evWhole', 'evBalance', 'evAttr']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    const subIO = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      const id = e.target.id;
+      if (id === 'mechWorkbench') syncTocSub('dd-' + curDeepDive);
+      else syncTocSub(id);
+    }), { rootMargin: '-26% 0px -60% 0px' });
+    subTargets.forEach((elTarget) => subIO.observe(elTarget));
   }
 
   const heroVideo = $('#heroVideo');
